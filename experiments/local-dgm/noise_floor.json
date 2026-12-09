@@ -1,0 +1,18 @@
+{
+  "run_a": "runs/qwen2_5vl_7b/baseline.jsonl",
+  "run_b": "runs/qwen2_5vl_7b/baseline_rerun.jsonl",
+  "target_n": 240,
+  "n_items": 240,
+  "n_tasks": 6,
+  "z_p05": 0.0,
+  "z_p95": 0.0,
+  "noise_floor": 0.0,
+  "per_task_flip": {
+    "T1": 0.0,
+    "T2": 0.0,
+    "T3": 0.0,
+    "T4": 0.0,
+    "T5": 0.0,
+    "T6": 0.0
+  }
+}

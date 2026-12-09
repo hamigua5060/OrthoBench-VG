@@ -1,0 +1,270 @@
+{
+  "created": "2026-11-15T17:03:30",
+  "generation": 0,
+  "candidates": [
+    {
+      "id": "gen0_seed",
+      "gen": 0,
+      "parent": null,
+      "mutation": "seed",
+      "accepted": true,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 218,
+        "per_task_mean": {
+          "T1": -0.15,
+          "T2": 0.0,
+          "T3": -0.01,
+          "T4": -0.1143,
+          "T5": 0.0,
+          "T6": -27.15
+        },
+        "per_task_flip": {
+          "T1": 0.4,
+          "T2": 0.0,
+          "T3": 0.025,
+          "T4": 0.2286,
+          "T5": 0.2609,
+          "T6": 0.875
+        },
+        "z_median": -0.1779,
+        "z_p05": -0.2711,
+        "z_p95": -0.0803,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": false,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T6",
+            "losses": 25,
+            "wins": 10,
+            "p": 0.016674
+          }
+        ],
+        "parse_fail_rate": 0.0875,
+        "parse_fail_rate_base": 0.0083,
+        "n": 240
+      },
+      "run": "experiments/local-dgm/runs/qwen3_5_4b_glm-4_6v/seed_gen0_seed.jsonl",
+      "created": "2026-11-15 17:08:41"
+    },
+    {
+      "id": "gen1_c0",
+      "gen": 1,
+      "parent": "gen0_seed",
+      "mutation": "llm:views",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 218,
+        "per_task_mean": {
+          "T1": -0.15,
+          "T2": 0.0,
+          "T3": -0.01,
+          "T4": -0.0857,
+          "T5": 0.0,
+          "T6": -27.15
+        },
+        "per_task_flip": {
+          "T1": 0.4,
+          "T2": 0.0,
+          "T3": 0.025,
+          "T4": 0.2571,
+          "T5": 0.2609,
+          "T6": 0.875
+        },
+        "z_median": -0.1674,
+        "z_p05": -0.259,
+        "z_p95": -0.0674,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": false,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T6",
+            "losses": 25,
+            "wins": 10,
+            "p": 0.016674
+          }
+        ],
+        "parse_fail_rate": 0.0875,
+        "parse_fail_rate_base": 0.0083,
+        "n": 240
+      },
+      "run": "experiments/local-dgm/runs/qwen3_5_4b_glm-4_6v/ev_gen1_c0.jsonl",
+      "created": "2026-11-15 17:19:56"
+    },
+    {
+      "id": "gen2_c0",
+      "gen": 2,
+      "parent": "gen1_c0",
+      "mutation": "llm:plan",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 218,
+        "per_task_mean": {
+          "T1": -0.15,
+          "T2": 0.0,
+          "T3": -0.01,
+          "T4": -0.1429,
+          "T5": 0.0,
+          "T6": -27.15
+        },
+        "per_task_flip": {
+          "T1": 0.4,
+          "T2": 0.0,
+          "T3": 0.025,
+          "T4": 0.2571,
+          "T5": 0.2609,
+          "T6": 0.875
+        },
+        "z_median": -0.1867,
+        "z_p05": -0.2805,
+        "z_p95": -0.0903,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": false,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T6",
+            "losses": 25,
+            "wins": 10,
+            "p": 0.016674
+          }
+        ],
+        "parse_fail_rate": 0.0875,
+        "parse_fail_rate_base": 0.0083,
+        "n": 240
+      },
+      "run": "experiments/local-dgm/runs/qwen3_5_4b_glm-4_6v/ev_gen2_c0.jsonl",
+      "created": "2026-11-15 17:35:24"
+    },
+    {
+      "id": "gen3_c0",
+      "gen": 3,
+      "parent": "gen1_c0",
+      "mutation": "llm:plan",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 218,
+        "per_task_mean": {
+          "T1": -0.15,
+          "T2": 0.0,
+          "T3": -0.01,
+          "T4": -0.0857,
+          "T5": 0.0,
+          "T6": -27.15
+        },
+        "per_task_flip": {
+          "T1": 0.4,
+          "T2": 0.0,
+          "T3": 0.025,
+          "T4": 0.2571,
+          "T5": 0.2609,
+          "T6": 0.875
+        },
+        "z_median": -0.1664,
+        "z_p05": -0.2605,
+        "z_p95": -0.0675,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": false,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T6",
+            "losses": 25,
+            "wins": 10,
+            "p": 0.016674
+          }
+        ],
+        "parse_fail_rate": 0.0875,
+        "parse_fail_rate_base": 0.0083,
+        "n": 240
+      },
+      "run": "experiments/local-dgm/runs/qwen3_5_4b_glm-4_6v/ev_gen3_c0.jsonl",
+      "created": "2026-11-15 17:50:53"
+    },
+    {
+      "id": "gen4_c0",
+      "gen": 4,
+      "parent": "gen3_c0",
+      "mutation": "llm:plan",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 218,
+        "per_task_mean": {
+          "T1": -0.15,
+          "T2": 0.0,
+          "T3": -0.01,
+          "T4": -0.0857,
+          "T5": 0.0,
+          "T6": -27.15
+        },
+        "per_task_flip": {
+          "T1": 0.4,
+          "T2": 0.0,
+          "T3": 0.025,
+          "T4": 0.2571,
+          "T5": 0.2609,
+          "T6": 0.875
+        },
+        "z_median": -0.1674,
+        "z_p05": -0.259,
+        "z_p95": -0.0674,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": false,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T6",
+            "losses": 25,
+            "wins": 10,
+            "p": 0.016674
+          }
+        ],
+        "parse_fail_rate": 0.0875,
+        "parse_fail_rate_base": 0.0083,
+        "n": 240
+      },
+      "run": "experiments/local-dgm/runs/qwen3_5_4b_glm-4_6v/ev_gen4_c0.jsonl",
+      "created": "2026-11-15 18:12:33"
+    }
+  ],
+  "accepted": [
+    "gen0_seed"
+  ],
+  "best": "gen0_seed"
+}

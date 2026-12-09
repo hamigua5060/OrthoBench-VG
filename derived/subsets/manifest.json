@@ -1,0 +1,95 @@
+{
+  "generated_at": "2026-09-15T19:44:07",
+  "data_root": "..",
+  "n_per_task": 200,
+  "sampling_seed": 20260817,
+  "build_seed": 42,
+  "schema_additions": {
+    "pair_id": "原数据集 ID，跨子集配对键",
+    "subset": "子集标签",
+    "image_root": "source=相对 data_root / subset=相对本子集目录 / none=无图",
+    "Options/AnswerLetter": "S3-P2 MCQ 字段（letter→value→display）",
+    "grid_answer": "S4 的 GT 格子标签"
+  },
+  "subsets": {
+    "S0-main": {
+      "n": 1200,
+      "by_task": {
+        "T1": 200,
+        "T2": 200,
+        "T3": 200,
+        "T4": 200,
+        "T5": 200,
+        "T6": 200
+      },
+      "note": "主验证集 n=200/任务"
+    },
+    "S1-occlude-lesion": {
+      "n": 200,
+      "by_task": {
+        "T2": 200
+      },
+      "note": "T2 病灶遮挡：GT框+5px，20px环带中值填充，σ=3羽化"
+    },
+    "S1-occlude-random": {
+      "n": 200,
+      "by_task": {
+        "T2": 200
+      },
+      "note": "T2 随机对照：同尺寸、IoU=0（random_boxes 字段记录位置）"
+    },
+    "S2-textonly": {
+      "n": 1200,
+      "by_task": {
+        "T1": 200,
+        "T2": 200,
+        "T3": 200,
+        "T4": 200,
+        "T5": 200,
+        "T6": 200
+      },
+      "note": "纯文本地板：去图，题干原样（T3 码表与 T6 性别按计划保留）"
+    },
+    "S3-P1-paraphrase": {
+      "n": 1200,
+      "by_task": {
+        "T1": 200,
+        "T2": 200,
+        "T3": 200,
+        "T4": 200,
+        "T5": 200,
+        "T6": 200
+      },
+      "note": "题干改写（首句模板替换，定义块保留；orig_question 留档）"
+    },
+    "S3-P2-mcq": {
+      "n": 800,
+      "by_task": {
+        "T1": 200,
+        "T4": 200,
+        "T5": 200,
+        "T6": 200
+      },
+      "note": "MCQ化：T1/T4/T5/T6，干扰项=GT邻域；AnswerLetter 为 GT 字母"
+    },
+    "S3-P3-context": {
+      "n": 1200,
+      "by_task": {
+        "T1": 200,
+        "T2": 200,
+        "T3": 200,
+        "T4": 200,
+        "T5": 200,
+        "T6": 200
+      },
+      "note": "题干前注入1句无关临床背景"
+    },
+    "S4-grid": {
+      "n": 200,
+      "by_task": {
+        "T2": 200
+      },
+      "note": "3×3网格锚定：GT=最大GT框中心所在格，9选1"
+    }
+  }
+}

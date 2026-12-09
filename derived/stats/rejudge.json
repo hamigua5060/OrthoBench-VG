@@ -1,0 +1,72 @@
+{
+  "gen0_seed": {
+    "n_tasks": 6,
+    "n_items": 915,
+    "z": 0.0052,
+    "p05": -0.0465,
+    "rules": {
+      "all_six_tasks": true,
+      "ci_lower_gt_0": false,
+      "no_task_degraded": true,
+      "parse_fail_ok": true,
+      "above_noise": false
+    },
+    "accepted": false
+  },
+  "gen1_c0": {
+    "n_tasks": 6,
+    "n_items": 915,
+    "z": 0.004,
+    "p05": -0.048,
+    "rules": {
+      "all_six_tasks": true,
+      "ci_lower_gt_0": false,
+      "no_task_degraded": true,
+      "parse_fail_ok": true,
+      "above_noise": false
+    },
+    "accepted": false
+  },
+  "gen1_c1": {
+    "n_tasks": 4,
+    "n_items": 407,
+    "z": -0.4464,
+    "p05": -0.4916,
+    "rules": {
+      "all_six_tasks": false,
+      "ci_lower_gt_0": false,
+      "no_task_degraded": false,
+      "parse_fail_ok": false,
+      "above_noise": false
+    },
+    "accepted": false
+  },
+  "gen2_c0": {
+    "n_tasks": 6,
+    "n_items": 295,
+    "z": 0.0076,
+    "p05": -0.0856,
+    "rules": {
+      "all_six_tasks": true,
+      "ci_lower_gt_0": false,
+      "no_task_degraded": true,
+      "parse_fail_ok": true,
+      "above_noise": false
+    },
+    "accepted": false
+  },
+  "gen2_c1": {
+    "n_tasks": 6,
+    "n_items": 298,
+    "z": -0.0031,
+    "p05": -0.0933,
+    "rules": {
+      "all_six_tasks": true,
+      "ci_lower_gt_0": false,
+      "no_task_degraded": true,
+      "parse_fail_ok": true,
+      "above_noise": false
+    },
+    "accepted": false
+  }
+}

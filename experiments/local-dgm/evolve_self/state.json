@@ -1,0 +1,190 @@
+{
+ "created": "2026-11-12T12:24:34",
+ "generation": 0,
+ "candidates": [
+  {
+   "id": "gen0_seed",
+   "gen": 0,
+   "parent": null,
+   "mutation": "seed",
+   "accepted": true,
+   "result": {
+    "n_tasks": 6,
+    "n_items": 87,
+    "per_task_mean": {
+     "T1": 0.0,
+     "T2": -0.05,
+     "T3": -0.045,
+     "T4": 0.0833,
+     "T5": 0.0,
+     "T6": 17.5
+    },
+    "per_task_flip": {
+     "T1": 0.0,
+     "T2": 0.05,
+     "T3": 0.25,
+     "T4": 0.25,
+     "T5": 0.0,
+     "T6": 0.5
+    },
+    "z_median": 0.1165,
+    "z_p05": 0.0133,
+    "z_p95": 0.2304,
+    "rules": {
+     "all_six_tasks": true,
+     "scorable_rate_95": false,
+     "ci_lower_gt_0": true,
+     "no_task_degraded": true,
+     "parse_fail_ok": true,
+     "above_noise": true
+    },
+    "accepted": false,
+    "degraded": [],
+    "parse_fail_rate": 0.1,
+    "parse_fail_rate_base": 0.2542,
+    "n": 120,
+    "z_median_original_buggy": 0.1165
+   },
+   "run": "experiments/local-dgm/runs/qwen3-vl_4b/seed_gen0_seed.jsonl",
+   "created": "2026-11-12 12:58:48"
+  },
+  {
+   "id": "gen1_c0",
+   "gen": 1,
+   "parent": "gen0_seed",
+   "mutation": "llm:views",
+   "accepted": false,
+   "result": {
+    "n_tasks": 3,
+    "n_items": 31,
+    "per_task_mean": {
+     "T1": 0.0,
+     "T2": 0.0,
+     "T3": 0.0
+    },
+    "per_task_flip": {
+     "T1": 0.0,
+     "T2": 0.0,
+     "T3": 0.0
+    },
+    "z_median": 0.0,
+    "z_p05": 0.0,
+    "z_p95": 0.0,
+    "rules": {
+     "all_six_tasks": false,
+     "scorable_rate_95": false,
+     "ci_lower_gt_0": false,
+     "no_task_degraded": true,
+     "parse_fail_ok": false,
+     "above_noise": true
+    },
+    "accepted": false,
+    "degraded": [],
+    "parse_fail_rate": 0.6076,
+    "parse_fail_rate_base": 0.2542,
+    "n": 79,
+    "z_median_original_buggy": 0.0
+   },
+   "run": "experiments/local-dgm/runs/qwen3-vl_4b/ev_gen1_c0.jsonl",
+   "created": "2026-11-12 13:53:42"
+  },
+  {
+   "id": "gen2_c0",
+   "gen": 2,
+   "parent": "gen0_seed",
+   "mutation": "llm:views",
+   "accepted": false,
+   "result": {
+    "n_tasks": 6,
+    "n_items": 50,
+    "per_task_mean": {
+     "T1": 0.0,
+     "T2": 0.0,
+     "T3": 0.0,
+     "T4": 0.0,
+     "T5": 0.0,
+     "T6": 2.0
+    },
+    "per_task_flip": {
+     "T1": 0.0,
+     "T2": 0.0,
+     "T3": 0.0,
+     "T4": 0.2222,
+     "T5": 0.0,
+     "T6": 1.0
+    },
+    "z_median": 0.0,
+    "z_p05": 333333333.2651,
+    "z_p95": 333333333.4147,
+    "rules": {
+     "all_six_tasks": true,
+     "scorable_rate_95": false,
+     "ci_lower_gt_0": true,
+     "no_task_degraded": true,
+     "parse_fail_ok": true,
+     "above_noise": true
+    },
+    "accepted": false,
+    "degraded": [],
+    "parse_fail_rate": 0.2152,
+    "parse_fail_rate_base": 0.2542,
+    "n": 79,
+    "z_median_original_buggy": 333333333.3333
+   },
+   "run": "experiments/local-dgm/runs/qwen3-vl_4b/ev_gen2_c0.jsonl",
+   "created": "2026-11-12 14:48:18"
+  },
+  {
+   "id": "gen3_c0",
+   "gen": 3,
+   "parent": "gen2_c0",
+   "mutation": "fallback",
+   "accepted": false,
+   "result": {
+    "n_tasks": 6,
+    "n_items": 42,
+    "per_task_mean": {
+     "T1": 0.0,
+     "T2": 0.0,
+     "T3": 0.0,
+     "T4": 0.0,
+     "T5": 0.0,
+     "T6": 2.0
+    },
+    "per_task_flip": {
+     "T1": 0.0,
+     "T2": 0.0,
+     "T3": 0.0,
+     "T4": 0.2222,
+     "T5": 0.0,
+     "T6": 1.0
+    },
+    "z_median": 0.0,
+    "z_p05": 333333333.2493,
+    "z_p95": 333333333.4173,
+    "rules": {
+     "all_six_tasks": true,
+     "scorable_rate_95": true,
+     "ci_lower_gt_0": true,
+     "no_task_degraded": true,
+     "parse_fail_ok": true,
+     "above_noise": true
+    },
+    "accepted": true,
+    "degraded": [],
+    "parse_fail_rate": 0.0,
+    "parse_fail_rate_base": 0.2542,
+    "n": 54,
+    "z_median_original_buggy": 333333333.3333
+   },
+   "run": "experiments/local-dgm/runs/qwen3-vl_4b/ev_gen3_c0.jsonl",
+   "created": "2026-11-12 15:52:26"
+  }
+ ],
+ "accepted": [
+  "gen0_seed",
+  "gen3_c0"
+ ],
+ "best": "gen3_c0",
+ "_judge_note": "z 已按修正版 composite 重算（零方差任务不计入）；原日志含 1e-9 兜底导致的 3.3e8 假值"
+}

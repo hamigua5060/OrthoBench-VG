@@ -1,0 +1,26 @@
+{
+  "n_pairs": 300,
+  "target_n": 915,
+  "seed": 20261104,
+  "noise_floor": 0.105,
+  "z_p05": 0.0198,
+  "z_p95": 0.105,
+  "per_task_mean": {
+    "T1": -0.04,
+    "T2": 0.04,
+    "T3": 0.01,
+    "T4": 0.08,
+    "T5": 0.02,
+    "T6": -1.84
+  },
+  "per_task_flip": {
+    "T1": 0.04,
+    "T2": 0.04,
+    "T3": 0.06,
+    "T4": 0.16,
+    "T5": 0.02,
+    "T6": 0.36
+  },
+  "run_a": "v3_runs/glm-4.6v/records/noise_subset-skill-identity-k1.jsonl",
+  "run_b": "v3_runs/glm-4.6v/records/noise_subset-skill-identity-k2.jsonl"
+}

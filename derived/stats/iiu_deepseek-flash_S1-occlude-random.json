@@ -1,0 +1,22 @@
+{
+  "model": "DeepSeek-V4.1-Flash",
+  "arm": "S1-occlude-random",
+  "by_task": {
+    "T2": {
+      "arm": "S1-occlude-random",
+      "n_paired": 200,
+      "task": [
+        "T2"
+      ],
+      "flip_rate": 0.935,
+      "flip_ci": [
+        89.2,
+        96.2
+      ],
+      "microf1_intact": 0.0352,
+      "microf1_arm": 0.035,
+      "matched_iou_intact": 0.2249,
+      "matched_iou_arm": 0.2174
+    }
+  }
+}

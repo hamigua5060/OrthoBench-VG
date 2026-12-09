@@ -1,0 +1,22 @@
+{
+  "model": "GLM-4.5V",
+  "arm": "S1-occlude-random",
+  "by_task": {
+    "T2": {
+      "arm": "S1-occlude-random",
+      "n_paired": 198,
+      "task": [
+        "T2"
+      ],
+      "flip_rate": 0.9949,
+      "flip_ci": [
+        97.2,
+        99.9
+      ],
+      "microf1_intact": 0.0113,
+      "microf1_arm": 0.0209,
+      "matched_iou_intact": 0.3209,
+      "matched_iou_arm": 0.3333
+    }
+  }
+}

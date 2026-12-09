@@ -1,0 +1,32 @@
+{
+  "source": "derived/annotations.jsonl",
+  "n_rows": 4631,
+  "buckets": 100000,
+  "dev_max": 12956,
+  "val_max": 32390,
+  "hash": "sha256(group)[:16] % buckets",
+  "splits": {
+    "dev": {
+      "file": "dev.jsonl",
+      "n": 564,
+      "sha256": "f56cd02656cf2dc56481a0889444d1df8294b8cedb18ca9298edd12bb5c53770",
+      "sha256_before_path_normalisation": "55f9eca05d4d45c4393cf1114a7b18e06fad6d7e34717db21d6a1759b0313b19",
+      "n_groups": 482
+    },
+    "val": {
+      "file": "val.jsonl",
+      "n": 915,
+      "sha256": "1d3b9a033dedecf70a27007e7d037950c33b157765b2c3381576046c4194c4e9",
+      "sha256_before_path_normalisation": "c5f2acfdb4f3c4dcd4d23c693c204800ba487943ac98070de4a01a1202a6fb0e",
+      "n_groups": 785
+    },
+    "test": {
+      "file": "test.jsonl",
+      "n": 3152,
+      "sha256": "34297fbcda0ba99566ccc42c42cda498488ec900a12a88f1ad53e41a93dc8503",
+      "sha256_before_path_normalisation": "0d1e651e5947906f54d791cefb628cdef41faafadea52b8af7b8d7c0bf697089",
+      "n_groups": 2740
+    }
+  },
+  "note": "Source paths were made relative to the source-dataset root for public release; content is otherwise unchanged."
+}

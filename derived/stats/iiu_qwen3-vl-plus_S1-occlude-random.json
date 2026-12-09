@@ -1,0 +1,22 @@
+{
+  "model": "qwen3-vl-plus",
+  "arm": "S1-occlude-random",
+  "by_task": {
+    "T2": {
+      "arm": "S1-occlude-random",
+      "n_paired": 200,
+      "task": [
+        "T2"
+      ],
+      "flip_rate": 0.66,
+      "flip_ci": [
+        59.2,
+        72.2
+      ],
+      "microf1_intact": 0.0448,
+      "microf1_arm": 0.0405,
+      "matched_iou_intact": 0.2639,
+      "matched_iou_arm": 0.2602
+    }
+  }
+}

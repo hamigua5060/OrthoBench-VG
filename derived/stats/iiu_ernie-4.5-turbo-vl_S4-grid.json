@@ -1,0 +1,30 @@
+{
+  "model": "ERNIE-4.5-Turbo-VL",
+  "arm": "S4-grid",
+  "by_task": {
+    "T2": {
+      "arm": "S4-grid",
+      "n_paired": 200,
+      "note": "S4 为重格式化任务（9 选 1 格），无同格式完好臂对照，不计算 IIU/翻转率",
+      "grid_acc": 0.645,
+      "grid_acc_ci": [
+        57.7,
+        70.8
+      ],
+      "cell_dist_top": [
+        [
+          "B2",
+          155
+        ],
+        [
+          "B1",
+          43
+        ],
+        [
+          "A2",
+          2
+        ]
+      ]
+    }
+  }
+}

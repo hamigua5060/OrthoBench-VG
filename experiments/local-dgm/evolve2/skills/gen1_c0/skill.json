@@ -1,0 +1,36 @@
+{
+  "skill_id": "textbook_v1",
+  "views": [
+    {
+      "name": "orig",
+      "ops": []
+    }
+  ],
+  "plan": [
+    {
+      "step": 1,
+      "images": [
+        "orig"
+      ],
+      "text": "You are reading a musculoskeletal radiograph. First state in one short sentence which anatomical region is shown and which abnormality, grade, count or measurement is relevant to the question. Base that sentence only on what is visible in the image; do not rely on how common an answer usually is. Then answer the question. If the image does not allow a decision, answer with your single best estimate rather than declining.\n\nQuestion: {question}",
+      "gate": "always",
+      "answer_contract": true
+    },
+    {
+      "step": 2,
+      "images": [
+        "orig"
+      ],
+      "text": "Your previous reply did not contain an answer in the required format. Restate only the final answer, exactly in the required format, with no other text.",
+      "gate": "if_unparsed",
+      "answer_contract": true
+    }
+  ],
+  "answer_contract": {
+    "format": "End with one final line of exactly this form:\nANSWER: <your answer value>\nFor multiple-choice questions use the option letter only. Do not write anything after that line.",
+    "strip_reasoning": true
+  },
+  "abstain_policy": {
+    "mode": "allow"
+  }
+}

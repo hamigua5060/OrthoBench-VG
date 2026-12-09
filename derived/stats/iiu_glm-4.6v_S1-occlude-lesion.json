@@ -1,0 +1,22 @@
+{
+  "model": "GLM-4.6V",
+  "arm": "S1-occlude-lesion",
+  "by_task": {
+    "T2": {
+      "arm": "S1-occlude-lesion",
+      "n_paired": 200,
+      "task": [
+        "T2"
+      ],
+      "flip_rate": 0.975,
+      "flip_ci": [
+        94.3,
+        98.9
+      ],
+      "microf1_intact": 0.0338,
+      "microf1_arm": 0.0295,
+      "matched_iou_intact": 0.1859,
+      "matched_iou_arm": 0.1768
+    }
+  }
+}

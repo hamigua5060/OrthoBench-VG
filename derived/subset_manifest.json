@@ -1,0 +1,15 @@
+{
+  "n": 240,
+  "seed": 20261111,
+  "sha256": "29f7cf2763982095ccf5f5be2f3182d05aa17586207a472229e6e48daf83d6e5",
+  "sha256_before_path_normalisation": "0fcfe114e002df956f51435cd2de901068c43d073606d57a591cb11fd937d264",
+  "per_task": {
+    "T1": 40,
+    "T2": 40,
+    "T3": 40,
+    "T4": 40,
+    "T5": 40,
+    "T6": 40
+  },
+  "note": "Source paths were made relative to the source-dataset root for public release; content is otherwise unchanged."
+}

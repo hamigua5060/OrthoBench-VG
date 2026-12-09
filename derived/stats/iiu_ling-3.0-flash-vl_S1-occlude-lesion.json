@@ -1,0 +1,22 @@
+{
+  "model": "Ling-3.0-Flash-VL",
+  "arm": "S1-occlude-lesion",
+  "by_task": {
+    "T2": {
+      "arm": "S1-occlude-lesion",
+      "n_paired": 200,
+      "task": [
+        "T2"
+      ],
+      "flip_rate": 0.97,
+      "flip_ci": [
+        93.6,
+        98.6
+      ],
+      "microf1_intact": 0.0892,
+      "microf1_arm": 0.0223,
+      "matched_iou_intact": 0.2859,
+      "matched_iou_arm": 0.2182
+    }
+  }
+}

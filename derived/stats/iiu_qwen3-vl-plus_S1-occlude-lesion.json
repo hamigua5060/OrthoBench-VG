@@ -1,0 +1,22 @@
+{
+  "model": "qwen3-vl-plus",
+  "arm": "S1-occlude-lesion",
+  "by_task": {
+    "T2": {
+      "arm": "S1-occlude-lesion",
+      "n_paired": 200,
+      "task": [
+        "T2"
+      ],
+      "flip_rate": 0.92,
+      "flip_ci": [
+        87.4,
+        95.0
+      ],
+      "microf1_intact": 0.0448,
+      "microf1_arm": 0.1159,
+      "matched_iou_intact": 0.2639,
+      "matched_iou_arm": 0.345
+    }
+  }
+}

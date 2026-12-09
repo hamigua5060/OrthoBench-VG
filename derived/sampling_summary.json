@@ -1,0 +1,30 @@
+{
+  "source": "OrthoBench-VG-final (8497 records)",
+  "total_after": 4631,
+  "per_task_before": {
+    "T1": 1814,
+    "T2": 2000,
+    "T3": 1500,
+    "T4": 1709,
+    "T5": 474,
+    "T6": 1000
+  },
+  "per_task_after": {
+    "T1": 900,
+    "T2": 900,
+    "T3": 750,
+    "T4": 1007,
+    "T5": 474,
+    "T6": 600
+  },
+  "strategy": {
+    "T1": "proportional by (answer, body_part), target 900",
+    "T2": "proportional by (n_boxes, laterality, gender), target 900",
+    "T3": "proportional by PCCF code (all 91 codes kept), target 750",
+    "T4-OAI": "balanced by KL grade, target 750",
+    "T4-Genant": "kept all 257",
+    "T5": "kept all 474",
+    "T6": "balanced by (sex, age bucket), target 600"
+  },
+  "deterministic": "systematic sampling by ID order, no RNG"
+}

@@ -1,0 +1,535 @@
+{
+  "created": "2026-11-04T11:01:04",
+  "generation": 0,
+  "candidates": [
+    {
+      "id": "gen0_seed",
+      "gen": 0,
+      "parent": null,
+      "mutation": "seed",
+      "accepted": true,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 915,
+        "per_task_mean": {
+          "T2": -0.0178,
+          "T4": -0.032,
+          "T5": 0.0667,
+          "T1": 0.0915,
+          "T3": -0.0129,
+          "T6": -6.3884
+        },
+        "per_task_flip": {
+          "T2": 0.0178,
+          "T4": 0.2968,
+          "T5": 0.1333,
+          "T1": 0.189,
+          "T3": 0.1711,
+          "T6": 0.5868
+        },
+        "z_median": 0.0052,
+        "z_p05": -0.0465,
+        "z_p95": 0.0584,
+        "rules": {
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 915
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice-skill-textbook_v1-gen0_seed.jsonl",
+      "created": "2026-11-04T11:06:27"
+    },
+    {
+      "id": "gen1_c0",
+      "gen": 1,
+      "parent": "gen0_seed",
+      "mutation": "llm:add_view_step|The model frequently hallucinates abnormalities in normal images. Adding a grid overlay may help the model focus on specific regions and reduce false positives ",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 915,
+        "per_task_mean": {
+          "T2": -0.0118,
+          "T4": -0.0685,
+          "T5": 0.0667,
+          "T1": 0.0793,
+          "T3": -0.0105,
+          "T6": -5.3967
+        },
+        "per_task_flip": {
+          "T2": 0.0237,
+          "T4": 0.2603,
+          "T5": 0.1333,
+          "T1": 0.1646,
+          "T3": 0.2237,
+          "T6": 0.6116
+        },
+        "z_median": 0.004,
+        "z_p05": -0.048,
+        "z_p95": 0.0579,
+        "rules": {
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 915
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice-skill-textbook_v1-gen1_c0.jsonl",
+      "created": "2026-11-04T11:16:55"
+    },
+    {
+      "id": "gen1_c1",
+      "gen": 1,
+      "parent": "gen1_c0",
+      "mutation": "llm:add_selfcheck_step|The model frequently misidentifies normal radiographs as abnormal and vice versa, indicating a need for a self-check step to verify its initial assessment.",
+      "accepted": false,
+      "result": {
+        "n_tasks": 4,
+        "n_items": 407,
+        "per_task_mean": {
+          "T2": -0.0296,
+          "T1": 0.0357,
+          "T3": -0.2112,
+          "T4": -0.5
+        },
+        "per_task_flip": {
+          "T2": 0.0296,
+          "T1": 0.1548,
+          "T3": 0.3618,
+          "T4": 0.5
+        },
+        "z_median": -0.4464,
+        "z_p05": -0.4916,
+        "z_p95": -0.4017,
+        "rules": {
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T3",
+            "losses": 55,
+            "wins": 0,
+            "p": 0.0
+          }
+        ],
+        "parse_fail_rate": 0.5552,
+        "parse_fail_rate_base": 0.0,
+        "n": 915
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice-skill-textbook_v1-gen1_c1.jsonl",
+      "created": "2026-11-04T11:34:29"
+    },
+    {
+      "id": "gen2_c0",
+      "gen": 2,
+      "parent": "gen1_c0",
+      "mutation": "llm:add_selfcheck_step|The model hallucinates abnormalities. A self-check step will force it to verify its initial findings against the image, reducing false positives.",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 295,
+        "per_task_mean": {
+          "T2": -0.04,
+          "T4": -0.0625,
+          "T5": 0.0408,
+          "T1": 0.0204,
+          "T3": 0.0061,
+          "T6": 3.54
+        },
+        "per_task_flip": {
+          "T2": 0.08,
+          "T4": 0.3125,
+          "T5": 0.0816,
+          "T1": 0.2245,
+          "T3": 0.1429,
+          "T6": 0.6
+        },
+        "z_median": 0.0076,
+        "z_p05": -0.0856,
+        "z_p95": 0.1011,
+        "rules": {
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 295
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen2_c0.jsonl",
+      "created": "2026-11-04T11:48:38"
+    },
+    {
+      "id": "gen2_c1",
+      "gen": 2,
+      "parent": "gen0_seed",
+      "mutation": "llm:add_view_step|The model fails to correctly identify abnormalities, often hallucinating them. Adding a grid overlay helps the model systematically examine the image, reducing ",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 298,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.102,
+          "T5": 0.06,
+          "T1": 0.0408,
+          "T3": -0.004,
+          "T6": 7.9
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.3061,
+          "T5": 0.1,
+          "T1": 0.1633,
+          "T3": 0.14,
+          "T6": 0.6
+        },
+        "z_median": -0.0031,
+        "z_p05": -0.0933,
+        "z_p95": 0.0845,
+        "rules": {
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 298
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen2_c1.jsonl",
+      "created": "2026-11-04T11:51:56"
+    },
+    {
+      "id": "gen3_c0",
+      "gen": 3,
+      "parent": "gen1_c1",
+      "mutation": "llm:add_selfcheck_step|The model consistently fails to correctly identify abnormalities, often misclassifying normal as abnormal. Adding a self-check step forces the model to explicit",
+      "accepted": false,
+      "result": {
+        "n_tasks": 3,
+        "n_items": 126,
+        "per_task_mean": {
+          "T2": -0.0625,
+          "T1": -0.0345,
+          "T3": -0.198
+        },
+        "per_task_flip": {
+          "T2": 0.0625,
+          "T1": 0.1034,
+          "T3": 0.3469
+        },
+        "z_median": -0.3533,
+        "z_p05": -0.4258,
+        "z_p95": -0.2808,
+        "rules": {
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T3",
+            "losses": 17,
+            "wins": 0,
+            "p": 1.5e-05
+          }
+        ],
+        "parse_fail_rate": 0.5729,
+        "parse_fail_rate_base": 0.0,
+        "n": 295
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen3_c0.jsonl",
+      "created": "2026-11-04T11:58:33"
+    },
+    {
+      "id": "gen3_c1",
+      "gen": 3,
+      "parent": "gen0_seed",
+      "mutation": "llm:add_view_step|The model frequently hallucinates abnormalities in normal images. A grid overlay may help the model focus on specific regions and reduce over-interpretation of ",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 299,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.08,
+          "T5": 0.02,
+          "T1": 0.0,
+          "T3": 0.006,
+          "T6": 15.9
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.28,
+          "T5": 0.06,
+          "T1": 0.1633,
+          "T3": 0.14,
+          "T6": 0.5
+        },
+        "z_median": 0.0135,
+        "z_p05": -0.0772,
+        "z_p95": 0.102,
+        "rules": {
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 299
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen3_c1.jsonl",
+      "created": "2026-11-04T12:01:46"
+    },
+    {
+      "id": "gen4_c0",
+      "gen": 4,
+      "parent": "gen3_c1",
+      "mutation": "llm:set_answer_contract|The model incorrectly hallucinates abnormalities in normal images; forcing a strict, simple output format may reduce verbose, incorrect reasoning.",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 273,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.1458,
+          "T5": 0.06,
+          "T1": -0.04,
+          "T3": 0.022,
+          "T6": -0.64
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.3542,
+          "T5": 0.1,
+          "T1": 0.12,
+          "T3": 0.16,
+          "T6": 0.56
+        },
+        "z_median": -0.0525,
+        "z_p05": -0.1411,
+        "z_p95": 0.0385,
+        "rules": {
+          "all_six_tasks": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.09,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen4_c0.jsonl",
+      "created": "2026-11-04T13:16:07"
+    },
+    {
+      "id": "gen4_c1",
+      "gen": 4,
+      "parent": "gen1_c0",
+      "mutation": "llm:set_abstain|The model is overconfident in its incorrect predictions; allowing abstention may reduce false positives/negatives by letting it decline when uncertain.",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 299,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.16,
+          "T5": 0.06,
+          "T1": 0.0,
+          "T3": 0.006,
+          "T6": -0.62
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.32,
+          "T5": 0.1,
+          "T1": 0.1633,
+          "T3": 0.14,
+          "T6": 0.54
+        },
+        "z_median": -0.0538,
+        "z_p05": -0.1465,
+        "z_p95": 0.036,
+        "rules": {
+          "all_six_tasks": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen4_c1.jsonl",
+      "created": "2026-11-04T13:19:28"
+    },
+    {
+      "id": "gen5_c0",
+      "gen": 5,
+      "parent": "gen0_seed",
+      "mutation": "llm:set_gate|The model often hallucinates abnormalities when the image is normal, so gating the first step to only run if the image is parsed correctly may reduce false posi",
+      "accepted": false,
+      "result": {
+        "n_tasks": 2,
+        "n_items": 100,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T3": -0.204
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T3": 0.36
+        },
+        "z_median": -0.4852,
+        "z_p05": -0.5469,
+        "z_p95": -0.4248,
+        "rules": {
+          "all_six_tasks": false,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T3",
+            "losses": 18,
+            "wins": 0,
+            "p": 8e-06
+          }
+        ],
+        "parse_fail_rate": 0.6667,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen5_c0.jsonl",
+      "created": "2026-11-04T13:20:20"
+    },
+    {
+      "id": "gen5_c1",
+      "gen": 5,
+      "parent": "gen3_c0",
+      "mutation": "llm:remove_step|The model is overconfident in its self-checks, leading to incorrect 'correct' answers. Removing the redundant self-check step may reduce this overconfidence.",
+      "accepted": false,
+      "result": {
+        "n_tasks": 3,
+        "n_items": 130,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T1": -0.0333,
+          "T3": -0.204
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T1": 0.1,
+          "T3": 0.36
+        },
+        "z_median": -0.3585,
+        "z_p05": -0.4329,
+        "z_p95": -0.2794,
+        "rules": {
+          "all_six_tasks": false,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T3",
+            "losses": 18,
+            "wins": 0,
+            "p": 8e-06
+          }
+        ],
+        "parse_fail_rate": 0.5638,
+        "parse_fail_rate_base": 0.0,
+        "n": 298
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen5_c1.jsonl",
+      "created": "2026-11-04T13:24:27"
+    },
+    {
+      "id": "gen6_c0",
+      "gen": 6,
+      "parent": "gen3_c1",
+      "mutation": "llm:add_view_step|The model hallucinates abnormalities in normal images; rotating the image may help it correctly identify anatomical regions and avoid false positives.",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 299,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.14,
+          "T5": 0.0612,
+          "T1": -0.02,
+          "T3": 0.02,
+          "T6": 5.3
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.34,
+          "T5": 0.102,
+          "T1": 0.18,
+          "T3": 0.16,
+          "T6": 0.56
+        },
+        "z_median": -0.0199,
+        "z_p05": -0.1098,
+        "z_p95": 0.0658,
+        "rules": {
+          "all_six_tasks": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 299
+      },
+      "run": "evolve_state\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen6_c0.jsonl",
+      "created": "2026-11-04T13:28:40"
+    }
+  ],
+  "accepted": [
+    "gen0_seed"
+  ],
+  "best": "gen0_seed"
+}

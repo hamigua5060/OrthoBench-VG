@@ -1,0 +1,36 @@
+{
+  "skill_id": "generic_cot_len",
+  "views": [
+    {
+      "name": "orig",
+      "ops": []
+    }
+  ],
+  "plan": [
+    {
+      "step": 1,
+      "images": [
+        "orig"
+      ],
+      "text": "Look carefully at the image and think step by step before you answer. Consider what is visible, what is not visible, and whether the question can be settled from the image alone. Keep your reasoning short and to the point. If the picture is ambiguous, still give the single most likely answer rather than declining. Do not copy the wording of the question back. Do not add any commentary after your final answer.\n\nQuestion: {question}",
+      "gate": "always",
+      "answer_contract": true
+    },
+    {
+      "step": 2,
+      "images": [
+        "orig"
+      ],
+      "text": "Your previous reply did not contain an answer in the required format. Restate only the final answer, exactly in the required format, with no other text.",
+      "gate": "if_unparsed",
+      "answer_contract": true
+    }
+  ],
+  "answer_contract": {
+    "format": "End with one final line of exactly this form:\nANSWER: <your answer value>\nFor multiple-choice questions use the option letter only. Do not write anything after that line.",
+    "strip_reasoning": true
+  },
+  "abstain_policy": {
+    "mode": "never"
+  }
+}

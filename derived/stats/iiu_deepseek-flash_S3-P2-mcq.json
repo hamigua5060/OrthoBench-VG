@@ -1,0 +1,130 @@
+{
+  "model": "DeepSeek-V4.1-Flash",
+  "arm": "S3-P2-mcq",
+  "tests_holm": {
+    "T1-mcnemar": {
+      "p_raw": 0.222053,
+      "p_holm": 0.222053
+    },
+    "T4-mcnemar": {
+      "p_raw": 0.018624,
+      "p_holm": 0.037248
+    },
+    "T5-mcnemar": {
+      "p_raw": 0.0,
+      "p_holm": 0.0
+    },
+    "T6-wilcoxon": {
+      "p_raw": 0.0,
+      "p_holm": 0.0
+    }
+  },
+  "by_task": {
+    "T1": {
+      "arm": "S3-P2-mcq",
+      "n_paired": 200,
+      "task": [
+        "T1"
+      ],
+      "flip_rate": 0.215,
+      "flip_ci": [
+        16.4,
+        27.7
+      ],
+      "p_intact": 0.635,
+      "p_arm": 0.68,
+      "iiu": -0.045,
+      "iiu_norm": -0.1406,
+      "mcnemar": {
+        "b": 17,
+        "c": 26,
+        "b_only_a_correct": 17,
+        "c_only_b_correct": 26,
+        "discordant": 43,
+        "p_value": 0.222053
+      },
+      "kl_sym": 0.01315
+    },
+    "T4": {
+      "arm": "S3-P2-mcq",
+      "n_paired": 200,
+      "task": [
+        "T4"
+      ],
+      "flip_rate": 0.5,
+      "flip_ci": [
+        43.1,
+        56.9
+      ],
+      "p_intact": 0.195,
+      "p_arm": 0.28,
+      "iiu": -0.085,
+      "iiu_norm": -0.1181,
+      "mcnemar": {
+        "b": 15,
+        "c": 32,
+        "b_only_a_correct": 15,
+        "c_only_b_correct": 32,
+        "discordant": 47,
+        "p_value": 0.018624
+      },
+      "qwk_intact": 0.25818708159942105,
+      "qwk_arm": 0.24903757523179526,
+      "kl_sym": 0.02808
+    },
+    "T5": {
+      "arm": "S3-P2-mcq",
+      "n_paired": 200,
+      "task": [
+        "T5"
+      ],
+      "flip_rate": 0.745,
+      "flip_ci": [
+        68.0,
+        80.0
+      ],
+      "p_intact": 0.25,
+      "p_arm": 0.505,
+      "iiu": -0.255,
+      "iiu_norm": -0.5152,
+      "mcnemar": {
+        "b": 12,
+        "c": 63,
+        "b_only_a_correct": 12,
+        "c_only_b_correct": 63,
+        "discordant": 75,
+        "p_value": 0.0
+      },
+      "kl_sym": 0.1704,
+      "por": {
+        "intact": "10/60=0.1667",
+        "arm": "0/60=0.0"
+      }
+    },
+    "T6": {
+      "arm": "S3-P2-mcq",
+      "n_paired": 200,
+      "task": [
+        "T6"
+      ],
+      "flip_rate": 0.925,
+      "flip_ci": [
+        88.0,
+        95.4
+      ],
+      "mae_intact": 46.06,
+      "mae_arm": 24.48,
+      "median_intact": 72.0,
+      "median_arm": 132.0,
+      "abs_danchor": 60.0,
+      "inband_intact": "3/170",
+      "inband_arm": "12/170",
+      "wilcoxon": {
+        "n_nonzero": 177,
+        "w_plus": 12368.0,
+        "z": 6.5953,
+        "p_value": 0.0
+      }
+    }
+  }
+}

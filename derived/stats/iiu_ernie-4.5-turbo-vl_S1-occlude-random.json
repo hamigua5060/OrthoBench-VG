@@ -1,0 +1,22 @@
+{
+  "model": "ERNIE-4.5-Turbo-VL",
+  "arm": "S1-occlude-random",
+  "by_task": {
+    "T2": {
+      "arm": "S1-occlude-random",
+      "n_paired": 200,
+      "task": [
+        "T2"
+      ],
+      "flip_rate": 0.845,
+      "flip_ci": [
+        78.8,
+        88.9
+      ],
+      "microf1_intact": 0.013,
+      "microf1_arm": 0.0043,
+      "matched_iou_intact": 0.1925,
+      "matched_iou_arm": 0.1808
+    }
+  }
+}

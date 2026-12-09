@@ -1,0 +1,594 @@
+{
+  "created": "2026-11-04T15:59:30",
+  "generation": 0,
+  "candidates": [
+    {
+      "id": "gen0_seed",
+      "gen": 0,
+      "parent": null,
+      "mutation": "seed",
+      "accepted": true,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 300,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.04,
+          "T5": 0.06,
+          "T1": -0.08,
+          "T3": 0.004,
+          "T6": -3.82
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.24,
+          "T5": 0.1,
+          "T1": 0.16,
+          "T3": 0.14,
+          "T6": 0.64
+        },
+        "z_median": -0.062,
+        "z_p05": -0.1563,
+        "z_p95": 0.0294,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-textbook_v1-gen0_seed.jsonl",
+      "created": "2026-11-04T16:01:12"
+    },
+    {
+      "id": "gen1_c0",
+      "gen": 1,
+      "parent": "gen0_seed",
+      "mutation": "llm:add_view_step|The model fails to identify subtle abnormalities (T1, T4) and mislocalizes fractures (T2). A grid overlay can help the model focus on specific regions and impro",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 299,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.1,
+          "T5": 0.04,
+          "T1": -0.0204,
+          "T3": -0.004,
+          "T6": 6.38
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.26,
+          "T5": 0.08,
+          "T1": 0.1837,
+          "T3": 0.16,
+          "T6": 0.58
+        },
+        "z_median": -0.04,
+        "z_p05": -0.1308,
+        "z_p95": 0.0485,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 299
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen1_c0-gen1_c0.jsonl",
+      "created": "2026-11-04T16:04:14"
+    },
+    {
+      "id": "gen1_c1",
+      "gen": 1,
+      "parent": "gen1_c0",
+      "mutation": "llm:add_selfcheck_step|The model often makes errors in anatomical region identification and abnormality detection, leading to incorrect answers. A self-check step will encourage the m",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 298,
+        "per_task_mean": {
+          "T2": -0.0408,
+          "T4": -0.1,
+          "T5": 0.0204,
+          "T1": 0.02,
+          "T3": -0.016,
+          "T6": 8.54
+        },
+        "per_task_flip": {
+          "T2": 0.0408,
+          "T4": 0.34,
+          "T5": 0.0612,
+          "T1": 0.14,
+          "T3": 0.1,
+          "T6": 0.54
+        },
+        "z_median": -0.0204,
+        "z_p05": -0.1119,
+        "z_p95": 0.07,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 298
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen1_c1-gen1_c1.jsonl",
+      "created": "2026-11-04T16:09:18"
+    },
+    {
+      "id": "gen2_c0",
+      "gen": 2,
+      "parent": "gen1_c1",
+      "mutation": "fallback",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 299,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.06,
+          "T5": 0.04,
+          "T1": 0.0816,
+          "T3": -0.0013,
+          "T6": -0.14
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.26,
+          "T5": 0.12,
+          "T1": 0.2041,
+          "T3": 0.16,
+          "T6": 0.54
+        },
+        "z_median": -0.0129,
+        "z_p05": -0.1054,
+        "z_p95": 0.0739,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 299
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen2_c0-gen2_c0.jsonl",
+      "created": "2026-11-04T16:14:11"
+    },
+    {
+      "id": "gen2_c1",
+      "gen": 2,
+      "parent": "gen0_seed",
+      "mutation": "fallback",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 298,
+        "per_task_mean": {
+          "T2": -0.04,
+          "T4": -0.06,
+          "T5": 0.08,
+          "T1": 0.0625,
+          "T3": 0.0053,
+          "T6": 1.26
+        },
+        "per_task_flip": {
+          "T2": 0.04,
+          "T4": 0.3,
+          "T5": 0.12,
+          "T1": 0.1458,
+          "T3": 0.14,
+          "T6": 0.58
+        },
+        "z_median": 0.0291,
+        "z_p05": -0.06,
+        "z_p95": 0.1223,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0033,
+        "parse_fail_rate_base": 0.0,
+        "n": 299
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen2_c1-gen2_c1.jsonl",
+      "created": "2026-11-04T16:17:33"
+    },
+    {
+      "id": "gen3_c0",
+      "gen": 3,
+      "parent": "gen1_c1",
+      "mutation": "llm:set_answer_contract|The model often provides a best estimate instead of declining when uncertain, leading to incorrect answers. Adding a requirement to decline when the image does ",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 298,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.06,
+          "T5": 0.04,
+          "T1": -0.04,
+          "T3": -0.0042,
+          "T6": -7.14
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.22,
+          "T5": 0.08,
+          "T1": 0.2,
+          "T3": 0.1458,
+          "T6": 0.7
+        },
+        "z_median": -0.0803,
+        "z_p05": -0.169,
+        "z_p95": 0.0102,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 298
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen3_c0-gen3_c0.jsonl",
+      "created": "2026-11-04T16:22:20"
+    },
+    {
+      "id": "gen3_c1",
+      "gen": 3,
+      "parent": "gen0_seed",
+      "mutation": "llm:add_view_step|The model struggles with precise localization and classification, likely due to missing fine-grained visual details. Adding a grid overlay will help the model b",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 300,
+        "per_task_mean": {
+          "T2": -0.04,
+          "T4": -0.04,
+          "T5": 0.04,
+          "T1": 0.02,
+          "T3": 0.002,
+          "T6": 2.18
+        },
+        "per_task_flip": {
+          "T2": 0.08,
+          "T4": 0.24,
+          "T5": 0.08,
+          "T1": 0.14,
+          "T3": 0.16,
+          "T6": 0.56
+        },
+        "z_median": 0.0057,
+        "z_p05": -0.0922,
+        "z_p95": 0.1024,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen3_c1-gen3_c1.jsonl",
+      "created": "2026-11-04T16:25:22"
+    },
+    {
+      "id": "gen4_c0",
+      "gen": 4,
+      "parent": "gen3_c1",
+      "mutation": "llm:remove_step|The third step is redundant and may cause confusion; removing it simplifies the plan and targets the dominant failure pattern of incorrect answers.",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 300,
+        "per_task_mean": {
+          "T2": -0.04,
+          "T4": -0.12,
+          "T5": 0.06,
+          "T1": 0.0,
+          "T3": -0.0153,
+          "T6": 6.14
+        },
+        "per_task_flip": {
+          "T2": 0.08,
+          "T4": 0.24,
+          "T5": 0.14,
+          "T1": 0.12,
+          "T3": 0.18,
+          "T6": 0.56
+        },
+        "z_median": -0.0332,
+        "z_p05": -0.1248,
+        "z_p95": 0.0658,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen4_c0-gen4_c0.jsonl",
+      "created": "2026-11-04T16:27:03"
+    },
+    {
+      "id": "gen4_c1",
+      "gen": 4,
+      "parent": "gen1_c0",
+      "mutation": "llm:set_abstain|Allowing abstention may reduce false positives/negatives by letting the model decline when uncertain, addressing cases like T1/T4 where it incorrectly labels no",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 300,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.12,
+          "T5": 0.06,
+          "T1": 0.08,
+          "T3": 0.012,
+          "T6": 2.94
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.28,
+          "T5": 0.14,
+          "T1": 0.12,
+          "T3": 0.14,
+          "T6": 0.56
+        },
+        "z_median": 0.0072,
+        "z_p05": -0.0842,
+        "z_p95": 0.0979,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen4_c1-gen4_c1.jsonl",
+      "created": "2026-11-04T16:30:01"
+    },
+    {
+      "id": "gen5_c0",
+      "gen": 5,
+      "parent": "gen0_seed",
+      "mutation": "llm:set_gate|The model often parses correctly but answers incorrectly, so gating the first step to only run if the model can parse the question prevents unnecessary processi",
+      "accepted": false,
+      "result": {
+        "n_tasks": 2,
+        "n_items": 100,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T3": -0.204
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T3": 0.36
+        },
+        "z_median": -0.4852,
+        "z_p05": -0.5469,
+        "z_p95": -0.4248,
+        "rules": {
+          "all_six_tasks": false,
+          "scorable_rate_95": false,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": false,
+          "parse_fail_ok": false,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [
+          {
+            "task": "T3",
+            "losses": 18,
+            "wins": 0,
+            "p": 8e-06
+          }
+        ],
+        "parse_fail_rate": 0.6667,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen5_c0-gen5_c0.jsonl",
+      "created": "2026-11-04T16:30:42"
+    },
+    {
+      "id": "gen5_c1",
+      "gen": 5,
+      "parent": "gen2_c1",
+      "mutation": "llm:add_view_step|The model makes errors in identifying specific features (e.g., fracture location, vertebral level, bone age). A grid overlay helps with precise localization and",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 300,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.06,
+          "T5": 0.06,
+          "T1": -0.02,
+          "T3": -0.004,
+          "T6": 5.1
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.34,
+          "T5": 0.1,
+          "T1": 0.18,
+          "T3": 0.18,
+          "T6": 0.56
+        },
+        "z_median": -0.0221,
+        "z_p05": -0.1101,
+        "z_p95": 0.0735,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen5_c1-gen5_c1.jsonl",
+      "created": "2026-11-04T16:47:52"
+    },
+    {
+      "id": "gen6_c0",
+      "gen": 6,
+      "parent": "gen4_c0",
+      "mutation": "fallback",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 300,
+        "per_task_mean": {
+          "T2": -0.06,
+          "T4": -0.1,
+          "T5": 0.04,
+          "T1": -0.02,
+          "T3": -0.0173,
+          "T6": 1.94
+        },
+        "per_task_flip": {
+          "T2": 0.06,
+          "T4": 0.22,
+          "T5": 0.08,
+          "T1": 0.14,
+          "T3": 0.14,
+          "T6": 0.56
+        },
+        "z_median": -0.0742,
+        "z_p05": -0.1651,
+        "z_p95": 0.0211,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen6_c0-gen6_c0.jsonl",
+      "created": "2026-11-04T16:49:35"
+    },
+    {
+      "id": "gen6_c1",
+      "gen": 6,
+      "parent": "gen1_c0",
+      "mutation": "llm:add_view_step|The model makes errors in identifying anatomical regions and abnormalities, which can be mitigated by providing a rotated view to help it correctly orient and i",
+      "accepted": false,
+      "result": {
+        "n_tasks": 6,
+        "n_items": 300,
+        "per_task_mean": {
+          "T2": -0.04,
+          "T4": -0.1,
+          "T5": 0.04,
+          "T1": 0.02,
+          "T3": 0.016,
+          "T6": 2.26
+        },
+        "per_task_flip": {
+          "T2": 0.04,
+          "T4": 0.26,
+          "T5": 0.08,
+          "T1": 0.14,
+          "T3": 0.16,
+          "T6": 0.5
+        },
+        "z_median": -0.0134,
+        "z_p05": -0.105,
+        "z_p95": 0.081,
+        "rules": {
+          "all_six_tasks": true,
+          "scorable_rate_95": true,
+          "ci_lower_gt_0": false,
+          "no_task_degraded": true,
+          "parse_fail_ok": true,
+          "above_noise": false
+        },
+        "accepted": false,
+        "degraded": [],
+        "parse_fail_rate": 0.0,
+        "parse_fail_rate_base": 0.0,
+        "n": 300
+      },
+      "run": "evolve_state_v2\\runs\\glm-4.6v\\records\\val_slice_300-skill-gen6_c1-gen6_c1.jsonl",
+      "created": "2026-11-04T16:54:33"
+    }
+  ],
+  "accepted": [
+    "gen0_seed"
+  ],
+  "best": "gen0_seed"
+}

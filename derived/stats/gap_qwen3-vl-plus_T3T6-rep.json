@@ -1,0 +1,78 @@
+{
+  "model": "qwen3-vl-plus",
+  "subset": "T3T6-rep",
+  "K": 3,
+  "n_items": 1350,
+  "manipulation_check": {
+    "n_stable": 753,
+    "zero_variance_all_items": false,
+    "note": "存在 run-to-run 方差, 可报告稳定性剖面"
+  },
+  "stability_rate": {
+    "k": 753,
+    "n": 1350,
+    "rate": 0.5578,
+    "wilson95": [
+      0.5312,
+      0.5841
+    ],
+    "beta11_post": {
+      "mean": 0.5577,
+      "ci95": [
+        0.5312,
+        0.5842
+      ]
+    }
+  },
+  "confidence": {
+    "n_with_conf": 1350,
+    "mean_all": 90.5,
+    "mean_stable": 94.8,
+    "mean_unstable": 84.9,
+    "conf_threshold": 70.0
+  },
+  "gap": {
+    "k": 597,
+    "n": 1350,
+    "rate": 0.4422,
+    "wilson95": [
+      0.4159,
+      0.4688
+    ],
+    "def": "conf>=70.0 且 K 轮答案不全同"
+  },
+  "logistic_stable_by_conf": {
+    "intercept": -72.851,
+    "slope_per_100conf": 81.195,
+    "boot95_slope": [
+      72.414,
+      91.21
+    ]
+  },
+  "consistency_with_lite_base": {
+    "k": 739,
+    "n": 1350,
+    "rate": 0.5474,
+    "note": "K 轮众数答案 == lite-base 单次采样答案的条目占比"
+  },
+  "by_task": {
+    "T3": {
+      "n": 750,
+      "k_stable": 741,
+      "rate": 0.988,
+      "wilson95": [
+        0.9774,
+        0.9937
+      ]
+    },
+    "T6": {
+      "n": 600,
+      "k_stable": 12,
+      "rate": 0.02,
+      "wilson95": [
+        0.0115,
+        0.0346
+      ]
+    }
+  }
+}

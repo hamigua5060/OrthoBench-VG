@@ -1,0 +1,11 @@
+{
+  "skill_id": "identity",
+  "views": [
+    {"name": "orig", "ops": []}
+  ],
+  "plan": [
+    {"step": 1, "images": ["orig"], "text": "{question}", "gate": "always"}
+  ],
+  "answer_contract": {"format": "", "strip_reasoning": false},
+  "abstain_policy": {"mode": "never"}
+}

@@ -1,0 +1,138 @@
+{
+  "subset": "val_slice_300",
+  "model": "glm-4.6v",
+  "total": 300,
+  "parser_version": "v3.2",
+  "total_prompt_tokens": 1680303,
+  "total_completion_tokens": 39180,
+  "n_truncated": 0,
+  "n_api_error": 2,
+  "n_parse_fail": 0,
+  "has_reasoning": 0,
+  "standard": {
+    "T1": {
+      "n": 50,
+      "n_scored": 50,
+      "n_api_error": 0,
+      "n_parse_fail": 0,
+      "latency_s_mean": 9.323,
+      "completion_tokens_mean": 114.74,
+      "accuracy": 0.56,
+      "macro_f1": 0.5226,
+      "confusion": {
+        "normal-abnormal": 13,
+        "abnormal-normal": 9,
+        "abnormal-abnormal": 21,
+        "normal-normal": 7
+      },
+      "baseline_majority": 0.6
+    },
+    "T2": {
+      "n": 50,
+      "n_scored": 50,
+      "n_api_error": 0,
+      "n_parse_fail": 0,
+      "latency_s_mean": 8.3872,
+      "completion_tokens_mean": 155.44,
+      "by_iou_threshold": {
+        "0.3": {
+          "micro_precision": 0.102,
+          "micro_recall": 0.0704,
+          "micro_f1": 0.0833,
+          "tp": 5,
+          "fp": 44,
+          "fn": 66
+        },
+        "0.5": {
+          "micro_precision": 0.0,
+          "micro_recall": 0.0,
+          "micro_f1": 0.0,
+          "tp": 0,
+          "fp": 49,
+          "fn": 71
+        },
+        "0.7": {
+          "micro_precision": 0.0,
+          "micro_recall": 0.0,
+          "micro_f1": 0.0,
+          "tp": 0,
+          "fp": 49,
+          "fn": 71
+        }
+      },
+      "micro_precision": 0.0,
+      "micro_recall": 0.0,
+      "micro_f1": 0.0,
+      "n_gt_boxes": 71,
+      "n_pred_boxes": 49,
+      "matched_iou_mean": 0.1563,
+      "image_f1_mean": 0.0,
+      "exact_match_rate": 0.0
+    },
+    "T3": {
+      "n": 50,
+      "n_scored": 48,
+      "n_api_error": 2,
+      "n_parse_fail": 0,
+      "latency_s_mean": 10.0108,
+      "completion_tokens_mean": 80.0,
+      "exact_set_accuracy": 0.0,
+      "f1_mean": 0.2083,
+      "precision_mean": 0.2188,
+      "recall_mean": 0.2188,
+      "micro_f1_over_codes": 0.2339,
+      "macro_f1_over_codes": 0.0518
+    },
+    "T4": {
+      "n": 50,
+      "n_scored": 50,
+      "n_api_error": 0,
+      "n_parse_fail": 0,
+      "latency_s_mean": 8.8112,
+      "completion_tokens_mean": 103.96,
+      "accuracy": 0.24,
+      "mae": 1.06,
+      "qwk": 0.2357,
+      "baseline_majority": 0.24,
+      "by_dataset": {
+        "OAI-KL": {
+          "n": 50,
+          "accuracy": 0.24,
+          "mae": 1.06,
+          "baseline_majority": 0.24
+        }
+      }
+    },
+    "T5": {
+      "n": 50,
+      "n_scored": 50,
+      "n_api_error": 0,
+      "n_parse_fail": 0,
+      "latency_s_mean": 8.338,
+      "completion_tokens_mean": 135.68,
+      "count": {
+        "n": 22,
+        "accuracy": 0.0909,
+        "mae": 2.7273
+      },
+      "level": {
+        "n": 28,
+        "accuracy": 0.5
+      }
+    },
+    "T6": {
+      "n": 50,
+      "n_scored": 50,
+      "n_api_error": 0,
+      "n_parse_fail": 0,
+      "latency_s_mean": 10.2814,
+      "completion_tokens_mean": 196.98,
+      "mae_months": 64.1,
+      "within_6mo": 0.08,
+      "within_12mo": 0.18,
+      "baseline_mae_mean_predictor": 60.18
+    }
+  },
+  "skill_id": "gen3_c0",
+  "skill_hash": "912535737046c250e869a28b665b874138777ebf21306f7936a88dc7340c967c"
+}

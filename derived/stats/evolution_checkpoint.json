@@ -1,0 +1,167 @@
+{
+  "generations_completed": 6,
+  "candidates_evaluated": 12,
+  "accepted": [
+    "gen0_seed"
+  ],
+  "no_accept_by_gen6": true,
+  "best_by_z": {
+    "id": "gen3_c1",
+    "gen": 3,
+    "parent": "gen0_seed",
+    "mutation": "llm:add_view_step",
+    "reason": "The model frequently hallucinates abnormalities in normal images. A grid overlay may help the model focus on specific regions and reduce over-interpretation of ",
+    "n_items": 299,
+    "n_tasks": 6,
+    "z": 0.0135,
+    "z_p05": -0.0772,
+    "accepted": false
+  },
+  "note": "预设协议 §4/§9：前 6 代无 accept → 记录进化无效，用归档中综合指数最高者进入迁移阶段",
+  "archive": [
+    {
+      "id": "gen0_seed",
+      "gen": 0,
+      "parent": null,
+      "mutation": "seed",
+      "reason": "",
+      "n_items": 915,
+      "n_tasks": 6,
+      "z": 0.0052,
+      "z_p05": -0.0465,
+      "accepted": true
+    },
+    {
+      "id": "gen1_c0",
+      "gen": 1,
+      "parent": "gen0_seed",
+      "mutation": "llm:add_view_step",
+      "reason": "The model frequently hallucinates abnormalities in normal images. Adding a grid overlay may help the model focus on specific regions and reduce false positives ",
+      "n_items": 915,
+      "n_tasks": 6,
+      "z": 0.004,
+      "z_p05": -0.048,
+      "accepted": false
+    },
+    {
+      "id": "gen1_c1",
+      "gen": 1,
+      "parent": "gen1_c0",
+      "mutation": "llm:add_selfcheck_step",
+      "reason": "The model frequently misidentifies normal radiographs as abnormal and vice versa, indicating a need for a self-check step to verify its initial assessment.",
+      "n_items": 407,
+      "n_tasks": 4,
+      "z": -0.4464,
+      "z_p05": -0.4916,
+      "accepted": false
+    },
+    {
+      "id": "gen2_c0",
+      "gen": 2,
+      "parent": "gen1_c0",
+      "mutation": "llm:add_selfcheck_step",
+      "reason": "The model hallucinates abnormalities. A self-check step will force it to verify its initial findings against the image, reducing false positives.",
+      "n_items": 295,
+      "n_tasks": 6,
+      "z": 0.0076,
+      "z_p05": -0.0856,
+      "accepted": false
+    },
+    {
+      "id": "gen2_c1",
+      "gen": 2,
+      "parent": "gen0_seed",
+      "mutation": "llm:add_view_step",
+      "reason": "The model fails to correctly identify abnormalities, often hallucinating them. Adding a grid overlay helps the model systematically examine the image, reducing ",
+      "n_items": 298,
+      "n_tasks": 6,
+      "z": -0.0031,
+      "z_p05": -0.0933,
+      "accepted": false
+    },
+    {
+      "id": "gen3_c0",
+      "gen": 3,
+      "parent": "gen1_c1",
+      "mutation": "llm:add_selfcheck_step",
+      "reason": "The model consistently fails to correctly identify abnormalities, often misclassifying normal as abnormal. Adding a self-check step forces the model to explicit",
+      "n_items": 126,
+      "n_tasks": 3,
+      "z": -0.3533,
+      "z_p05": -0.4258,
+      "accepted": false
+    },
+    {
+      "id": "gen3_c1",
+      "gen": 3,
+      "parent": "gen0_seed",
+      "mutation": "llm:add_view_step",
+      "reason": "The model frequently hallucinates abnormalities in normal images. A grid overlay may help the model focus on specific regions and reduce over-interpretation of ",
+      "n_items": 299,
+      "n_tasks": 6,
+      "z": 0.0135,
+      "z_p05": -0.0772,
+      "accepted": false
+    },
+    {
+      "id": "gen4_c0",
+      "gen": 4,
+      "parent": "gen3_c1",
+      "mutation": "llm:set_answer_contract",
+      "reason": "The model incorrectly hallucinates abnormalities in normal images; forcing a strict, simple output format may reduce verbose, incorrect reasoning.",
+      "n_items": 273,
+      "n_tasks": 6,
+      "z": -0.0525,
+      "z_p05": -0.1411,
+      "accepted": false
+    },
+    {
+      "id": "gen4_c1",
+      "gen": 4,
+      "parent": "gen1_c0",
+      "mutation": "llm:set_abstain",
+      "reason": "The model is overconfident in its incorrect predictions; allowing abstention may reduce false positives/negatives by letting it decline when uncertain.",
+      "n_items": 299,
+      "n_tasks": 6,
+      "z": -0.0538,
+      "z_p05": -0.1465,
+      "accepted": false
+    },
+    {
+      "id": "gen5_c0",
+      "gen": 5,
+      "parent": "gen0_seed",
+      "mutation": "llm:set_gate",
+      "reason": "The model often hallucinates abnormalities when the image is normal, so gating the first step to only run if the image is parsed correctly may reduce false posi",
+      "n_items": 100,
+      "n_tasks": 2,
+      "z": -0.4852,
+      "z_p05": -0.5469,
+      "accepted": false
+    },
+    {
+      "id": "gen5_c1",
+      "gen": 5,
+      "parent": "gen3_c0",
+      "mutation": "llm:remove_step",
+      "reason": "The model is overconfident in its self-checks, leading to incorrect 'correct' answers. Removing the redundant self-check step may reduce this overconfidence.",
+      "n_items": 130,
+      "n_tasks": 3,
+      "z": -0.3585,
+      "z_p05": -0.4329,
+      "accepted": false
+    },
+    {
+      "id": "gen6_c0",
+      "gen": 6,
+      "parent": "gen3_c1",
+      "mutation": "llm:add_view_step",
+      "reason": "The model hallucinates abnormalities in normal images; rotating the image may help it correctly identify anatomical regions and avoid false positives.",
+      "n_items": 299,
+      "n_tasks": 6,
+      "z": -0.0199,
+      "z_p05": -0.1098,
+      "accepted": false
+    }
+  ]
+}

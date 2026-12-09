@@ -1,0 +1,138 @@
+{
+  "subset": "val_slice_300",
+  "model": "glm-4.6v",
+  "total": 300,
+  "parser_version": "v3.2",
+  "total_prompt_tokens": 1615747,
+  "total_completion_tokens": 48061,
+  "n_truncated": 0,
+  "n_api_error": 5,
+  "n_parse_fail": 0,
+  "has_reasoning": 0,
+  "standard": {
+    "T1": {
+      "n": 50,
+      "n_scored": 49,
+      "n_api_error": 1,
+      "n_parse_fail": 0,
+      "latency_s_mean": 9.4039,
+      "completion_tokens_mean": 140.9184,
+      "accuracy": 0.6122,
+      "macro_f1": 0.5875,
+      "confusion": {
+        "abnormal-normal": 8,
+        "abnormal-abnormal": 21,
+        "normal-abnormal": 11,
+        "normal-normal": 9
+      },
+      "baseline_majority": 0.6
+    },
+    "T2": {
+      "n": 50,
+      "n_scored": 50,
+      "n_api_error": 0,
+      "n_parse_fail": 0,
+      "latency_s_mean": 9.643,
+      "completion_tokens_mean": 161.68,
+      "by_iou_threshold": {
+        "0.3": {
+          "micro_precision": 0.0755,
+          "micro_recall": 0.0563,
+          "micro_f1": 0.0645,
+          "tp": 4,
+          "fp": 49,
+          "fn": 67
+        },
+        "0.5": {
+          "micro_precision": 0.0189,
+          "micro_recall": 0.0141,
+          "micro_f1": 0.0162,
+          "tp": 1,
+          "fp": 52,
+          "fn": 70
+        },
+        "0.7": {
+          "micro_precision": 0.0,
+          "micro_recall": 0.0,
+          "micro_f1": 0.0,
+          "tp": 0,
+          "fp": 53,
+          "fn": 71
+        }
+      },
+      "micro_precision": 0.0189,
+      "micro_recall": 0.0141,
+      "micro_f1": 0.0162,
+      "n_gt_boxes": 71,
+      "n_pred_boxes": 53,
+      "matched_iou_mean": 0.1426,
+      "image_f1_mean": 0.02,
+      "exact_match_rate": 0.02
+    },
+    "T3": {
+      "n": 50,
+      "n_scored": 49,
+      "n_api_error": 1,
+      "n_parse_fail": 0,
+      "latency_s_mean": 11.881,
+      "completion_tokens_mean": 169.3673,
+      "exact_set_accuracy": 0.0,
+      "f1_mean": 0.2143,
+      "precision_mean": 0.2347,
+      "recall_mean": 0.2211,
+      "micro_f1_over_codes": 0.2386,
+      "macro_f1_over_codes": 0.0476
+    },
+    "T4": {
+      "n": 50,
+      "n_scored": 48,
+      "n_api_error": 2,
+      "n_parse_fail": 0,
+      "latency_s_mean": 8.5377,
+      "completion_tokens_mean": 137.5417,
+      "accuracy": 0.25,
+      "mae": 1.125,
+      "qwk": 0.1686,
+      "baseline_majority": 0.24,
+      "by_dataset": {
+        "OAI-KL": {
+          "n": 48,
+          "accuracy": 0.25,
+          "mae": 1.125,
+          "baseline_majority": 0.24
+        }
+      }
+    },
+    "T5": {
+      "n": 50,
+      "n_scored": 49,
+      "n_api_error": 1,
+      "n_parse_fail": 0,
+      "latency_s_mean": 8.8057,
+      "completion_tokens_mean": 177.0408,
+      "count": {
+        "n": 22,
+        "accuracy": 0.0909,
+        "mae": 2.3182
+      },
+      "level": {
+        "n": 27,
+        "accuracy": 0.5185
+      }
+    },
+    "T6": {
+      "n": 50,
+      "n_scored": 50,
+      "n_api_error": 0,
+      "n_parse_fail": 0,
+      "latency_s_mean": 9.6,
+      "completion_tokens_mean": 189.92,
+      "mae_months": 53.42,
+      "within_6mo": 0.1,
+      "within_12mo": 0.2,
+      "baseline_mae_mean_predictor": 60.18
+    }
+  },
+  "skill_id": "textbook_v1",
+  "skill_hash": "731c9696a28dfda6dc5b9b48f9d4e8a9bd9bfaf3c32729574fb7b58c32ad572e"
+}

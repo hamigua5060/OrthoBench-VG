@@ -1,0 +1,22 @@
+{
+  "model": "DeepSeek-V4.1-Flash",
+  "arm": "S1-occlude-lesion",
+  "by_task": {
+    "T2": {
+      "arm": "S1-occlude-lesion",
+      "n_paired": 200,
+      "task": [
+        "T2"
+      ],
+      "flip_rate": 0.96,
+      "flip_ci": [
+        92.3,
+        98.0
+      ],
+      "microf1_intact": 0.0352,
+      "microf1_arm": 0.0088,
+      "matched_iou_intact": 0.2249,
+      "matched_iou_arm": 0.1653
+    }
+  }
+}

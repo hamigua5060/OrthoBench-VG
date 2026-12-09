@@ -1,0 +1,25 @@
+{
+  "iou_threshold": 0.3,
+  "lesion": {
+    "lost": 57,
+    "kept": 0,
+    "rate": 1.0
+  },
+  "random": {
+    "lost": 54,
+    "kept": 3,
+    "rate": 0.9474
+  },
+  "osr": 0.0526,
+  "two_proportion": {
+    "p1": 1.0,
+    "p2": 0.9474,
+    "diff": 0.0526,
+    "z": 1.7553,
+    "p_value": 0.079208,
+    "ci95_diff": [
+      -0.0061,
+      0.1114
+    ]
+  }
+}
