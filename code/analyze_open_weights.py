@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""开源权重四列并入主榜：11 列统一口径统计。
+"""Merge the four open-weight columns into the main leaderboard: statistics for all 11 columns under one definition.
 
-复用 make_table2.py 的指标定义（v3.2 解析器、lite 全量 4,631、非思考）：
-  T1 acc(Wilson) + 敏感度/特异度 + vs 多数类精确二项
+Reuses the metric definitions of make_table2.py (parser v3.2, full lite set of 4,631 items, non-thinking):
+  T1 acc (Wilson) + sensitivity/specificity + exact binomial test vs the majority class
   T2 micro-F1@0.5 + bootstrap
-  T3 集合F1 + bootstrap
+  T3 set-F1 + bootstrap
   T4 acc(Wilson) + QWK + bootstrap
-  T5 计数/层级 acc(Wilson)
-  T6 MAE + 配对 Wilcoxon(vs 均值基线) + bootstrap
-输出: experiments/analysis/stats_open_weights.json / .md
+  T5 count / level acc (Wilson)
+  T6 MAE + paired Wilcoxon (vs mean-predictor baseline) + bootstrap
+Output: derived/stats/stats_open_weights.json / .md
 """
 import json
 import random
@@ -29,7 +29,7 @@ NEW_RUNS = paths.NEW_RUNS
 N_BOOT = 2000
 SEED = 42
 
-# (key, 显示名, 数据根, 类别)
+# (key, display name, data root, category)
 MODELS = [
     ("qwen3-vl-flash", "qwen3-vl-flash", RUNS, "API"),
     ("qwen3-vl-plus", "qwen3-vl-plus", RUNS, "API"),
@@ -187,7 +187,7 @@ def main():
         return f"{100*x:.{p}f}" if x is not None else "-"
 
     lines = []
-    lines.append("| 模型 | 类型 | T1 acc | 敏感度/特异度 | T2 F1@.5 | T3 set-F1 | T4 acc | T4 QWK | T5 计数 | T5 层级 | T6 MAE | 未解析 |")
+    lines.append("| Model | Type | T1 acc | Sens/Spec | T2 F1@.5 | T3 set-F1 | T4 acc | T4 QWK | T5 count | T5 level | T6 MAE | Unparsed |")
     lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
     for r in rows:
         t1, t2, t3, t4 = r["T1"], r["T2"], r["T3"], r["T4"]
@@ -204,13 +204,13 @@ def main():
         )
     md = "\n".join(lines)
     (paths.STATS / "stats_open_weights.md").write_text(
-        "# 11 列统一口径统计\n\n" + md + "\n", encoding="utf-8")
+        "# Statistics for all 11 columns (one definition)\n\n" + md + "\n", encoding="utf-8")
 
     print(md)
     print()
-    print("T6 均值基线 MAE =", round(rows[0]["T6"]["mean_predictor_mae"], 1))
+    print("T6 mean-predictor baseline MAE =", round(rows[0]["T6"]["mean_predictor_mae"], 1))
     print()
-    print("| 模型 | T6 预测中位数 | 优于均值预测比例 | Wilcoxon p |")
+    print("| Model | T6 median prediction | Share better than mean predictor | Wilcoxon p |")
     print("|---|---|---|---|")
     for r in rows:
         t6 = r["T6"]
@@ -219,4 +219,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import sys
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     main()

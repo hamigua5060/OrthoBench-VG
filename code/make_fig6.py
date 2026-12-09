@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Fig. 6：扰动臂 + 重复采样的客观数据图（全部数值直接读自 derived/stats/ 产物）。
-（图序说明：本图位于 Results 末尾、先于 Methods 的总览图出现，故编号 Fig. 6；
-总览图在 Methods 中最后出现，编号 Fig. 7，由 make_figures.py::fig7 生成。）
-a) T3 set-F1 完好 vs 无图（哑铃图）；b) T6 MAE 完好 vs 无图（哑铃图）；
-c) T3/T6 三轮重复稳定率 + Wilson 95% CI（两列重复采样模型）。
+"""Fig. 6: perturbation arms and repeat sampling (all values are read from the files in derived/stats/).
+(Numbering: this figure closes Results and appears before the overview figure in Methods, hence Fig. 6;
+the overview appears last, in Methods, as Fig. 7. make_figures.py::fig7 draws an early draft of it; the final version is in figures/fig7/.)
+a) T3 set-F1, intact vs no image (dumbbell plot); b) T6 MAE, intact vs no image (dumbbell plot);
+c) T3/T6 stability over three repeat runs + Wilson 95% CI (the two repeat-sampled columns).
 """
 import json
 from pathlib import Path
@@ -16,6 +16,12 @@ import numpy as np
 
 HERE = Path(__file__).parent
 import paths
+
+import sys
+
+if any(a in ("-h", "--help") for a in sys.argv[1:]):
+    print(__doc__)
+    raise SystemExit(0)
 QS = paths.STATS
 OUT = paths.INTERMEDIATE_FIGS
 OUT.mkdir(exist_ok=True)
@@ -29,7 +35,7 @@ C_INTACT, C_ARM = "#4c72b0", "#dd8452"
 def j(p):
     return json.load(open(p, encoding="utf-8"))
 
-# ---- 数据 ----
+# ---- data ----
 s2 = {d: j(QS / f"iiu_{m}_S2-textonly.json")["by_task"] for d, m in MODELS}
 gaps = {m: j(QS / f"gap_{m}_T3T6-rep.json") for m in ("qwen3-vl-plus", "glm-4.6v")}
 
@@ -70,7 +76,7 @@ ax.set_xlabel("T6 mean absolute error (months)", fontsize=9)
 ax.set_xlim(20, 125)
 ax.set_title("b) T6 bone age: anchor drifts without image\n(grey = |Δ median|)", fontsize=9)
 
-# ---- c) 稳定性 ----
+# ---- c) stability ----
 ax = axes[2]
 w = 0.34
 for k, (m, lab) in enumerate((("qwen3-vl-plus", "qwen3-vl-plus"), ("glm-4.6v", "GLM-4.6V"))):

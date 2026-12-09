@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""本地噪声地板：同一技能、同一模型跑两遍，求综合指数的 95% 分位。"""
+"""Local noise floor: run the same skill on the same model twice and take the 95th percentile of the composite index."""
 
 from __future__ import annotations
 
@@ -39,9 +39,9 @@ def main() -> None:
         json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print(
-        f"重复测量：n={s['n_items']} tasks={s['n_tasks']} z_p05={s['z_p05']:+.4f} z_p95={s['z_p95']:+.4f}"
+        f"repeat measurement: n={s['n_items']} tasks={s['n_tasks']} z_p05={s['z_p05']:+.4f} z_p95={s['z_p95']:+.4f}"
     )
-    print(f"噪声地板 = {floor:.4f} → accept 门槛 = {2 * floor:.4f}")
+    print(f"noise floor = {floor:.4f} → accept threshold = {2 * floor:.4f}")
 
 
 if __name__ == "__main__":

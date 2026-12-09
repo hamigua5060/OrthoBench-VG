@@ -6,7 +6,7 @@
   "manipulation_check": {
     "n_stable": 753,
     "zero_variance_all_items": false,
-    "note": "存在 run-to-run 方差, 可报告稳定性剖面"
+    "note": "run-to-run variance present; stability profile reportable"
   },
   "stability_rate": {
     "k": 753,
@@ -39,7 +39,7 @@
       0.4159,
       0.4688
     ],
-    "def": "conf>=70.0 且 K 轮答案不全同"
+    "def": "conf>=70.0 and answers not identical across the K runs"
   },
   "logistic_stable_by_conf": {
     "intercept": -72.851,
@@ -53,7 +53,7 @@
     "k": 739,
     "n": 1350,
     "rate": 0.5474,
-    "note": "K 轮众数答案 == lite-base 单次采样答案的条目占比"
+    "note": "share of items whose modal answer over the K runs equals the single lite-base answer"
   },
   "by_task": {
     "T3": {

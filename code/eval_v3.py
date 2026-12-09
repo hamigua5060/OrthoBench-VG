@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-OrthoBench-VG v3 评测运行器（lite 全量基准 + S0-S4 子集实验两用）。
+OrthoBench-VG v3 evaluation runner (full lite benchmark and the S0-S4 subset experiments).
 
-本轮主目标（2026-09-17 确认）：**lite 全量 4,631 条 × 多厂家视觉模型，非思考模式，
-官方 API 直连**，逐条保存推理轨迹与中间过程。S1-S4 子集实验暂缓（需要时随时可跑，
-命令见 README_v3.md）。
+Main use (fixed on 2026-09-17): **the full lite set of 4,631 items × vision models from several vendors, non-thinking mode,
+through the official APIs**, saving the reasoning trace and intermediate output of every item. The S1-S4 subset
+experiments use the same runner (commands in README.md).
 
-新增能力：
-  - --vendor 多厂家适配：官方端点/Key 环境变量/关思考参数名各异，统一封装
-  - --subset 可直接指向数据集目录（如 OrthoBench-VG-lite），不要求 derived/subsets/manifest
-  - 记录文件名含模型名：records/{model}--{subset}-{mode}.jsonl
-  - thinking 轮落盘 reasoning_content（字段存在即存）
+Features:
+  - --vendor: one wrapper for vendors whose endpoints, key variables and thinking switches differ
+  - --subset can point straight at a dataset directory (e.g. OrthoBench-VG-lite); derived/subsets/manifest is not required
+  - records files carry the model name: records/{model}--{subset}-{mode}.jsonl
+  - thinking runs save reasoning_content whenever the field is present
 
-用法:
-  # lite 全量 × qwen3-vl-flash（非思考，本轮主力）:
+Usage:
+  # full lite set × qwen3-vl-flash (non-thinking, main run):
   python eval_v3.py --vendor dashscope --subset ../data/orthobench-vg-lite --no-thinking
-  # 同厂上界档:
+  # larger model from the same vendor:
   python eval_v3.py --vendor dashscope --model qwen3-vl-plus --subset ../data/orthobench-vg-lite --no-thinking
-  # 其他厂家（Key 就绪后）:
+  # other vendors (once their keys are set):
   python eval_v3.py --vendor zhipu        --subset ../data/orthobench-vg-lite --no-thinking
   python eval_v3.py --vendor volcengine   --subset ../data/orthobench-vg-lite --no-thinking
   python eval_v3.py --vendor gemini       --subset ../data/orthobench-vg-lite --no-thinking
-  # 冒烟（每任务 2 条）:
+  # smoke test (2 items per task):
   python eval_v3.py --vendor dashscope --subset ../data/orthobench-vg-lite --no-thinking --limit-per-task 2
-  # 旧 S0-S4 子集用法不变:
+  # S0-S4 subsets:
   python eval_v3.py --subset S0-main --no-thinking
 """
 
@@ -43,7 +43,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 import paths
 sys.path.insert(0, str(HERE))
-import eval_qwen3vl as ev  # noqa: E402  复用解析器/判分/汇总(其模块级会校验 DashScope Key)
+import eval_qwen3vl as ev  # noqa: E402  reuses the parser / scoring / summary
 
 SUBSETS_ROOT = paths.SUBSETS
 DEFAULT_LITE = paths.LITE
@@ -53,8 +53,8 @@ PARSER_VERSION = "v3.2"
 
 log = logging.getLogger("eval_v3")
 
-# ---------------------------------------------------------------- 厂家适配层
-# 非思考模式的参数形状各不相同；thinking 模式仅 dashscope 本轮使用（可选）。
+# ---------------------------------------------------------------- vendor adapters
+# the non-thinking switch differs by vendor; thinking mode is only used (optionally) with dashscope.
 VENDORS = {
     "dashscope": {
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -64,7 +64,7 @@ VENDORS = {
         "nothink_extra": {"enable_thinking": False},
         "think_extra": {"enable_thinking": True},
         "think_params": {"temperature": 0.6, "top_p": 0.95},
-        "note": "阿里百炼；qwen3-vl-plus 同 Key 换 --model 即可",
+        "note": "Alibaba Cloud DashScope; for qwen3-vl-plus use the same key with --model",
     },
     "zhipu": {
         "base_url": "https://open.bigmodel.cn/api/paas/v4",
@@ -74,7 +74,7 @@ VENDORS = {
         "nothink_extra": {"thinking": {"type": "disabled"}},
         "think_extra": {"thinking": {"type": "enabled"}},
         "think_params": {},
-        "note": "智谱 BigModel；glm-4.6v-flash 免费，换 --model glm-4.6v-flash",
+        "note": "Zhipu BigModel; glm-4.6v-flash is free, use --model glm-4.6v-flash",
     },
     "volcengine": {
         "base_url": "https://ark.cn-beijing.volces.com/api/v3",
@@ -84,9 +84,9 @@ VENDORS = {
         "nothink_extra": {"thinking": {"type": "disabled"}},
         "think_extra": {"thinking": {"type": "enabled"}},
         "think_params": {},
-        "note": "火山方舟；模型名以方舟控制台为准(可能为接入点 ID)",
+        "note": "Volcano Engine Ark; the model name is the one shown in the Ark console (may be an endpoint ID)",
     },
-    # Gemini 系列未纳入评测（访问受限、免费层限流严），"闭源上界"角色由 kimi-k3 承担
+    # Gemini models were not evaluated (restricted access, strict free-tier limits); kimi-k3 was the closed-model upper-bound candidate
     "kimi": {
         "base_url": "https://api.moonshot.cn/v1",
         "model": "kimi-k3",
@@ -95,7 +95,7 @@ VENDORS = {
         "nothink_extra": {},
         "think_extra": {},
         "think_params": {},
-        "note": "Gemini 国内平替首选；OpenAI 兼容；端点/关思考参数以 platform.kimi.com 文档为准(冒烟时核对)，旧 moonshot-v1-vision 已停服",
+        "note": "OpenAI compatible; endpoint and thinking switch as documented at platform.kimi.com (check in a smoke test); the old moonshot-v1-vision is retired",
     },
     "qianfan": {
         "base_url": "https://qianfan.baidubce.com/v2",
@@ -105,7 +105,7 @@ VENDORS = {
         "nothink_extra": {},
         "think_extra": {},
         "think_params": {},
-        "note": "百度千帆 v2 OpenAI 兼容层；默认无思考直答；bce-v3/ALTAK 格式 Key 直接当 Bearer 用",
+        "note": "Baidu Qianfan v2 OpenAI-compatible layer; answers without thinking by default; bce-v3/ALTAK keys are used directly as Bearer tokens",
     },
     "deepseek": {
         "base_url": "https://api.deepseek.com",
@@ -115,11 +115,11 @@ VENDORS = {
         "nothink_extra": {"thinking": {"type": "disabled"}},
         "think_extra": {},
         "think_params": {},
-        "note": "2026-09-17 实测: 图像输入✓, thinking:{type:disabled} 关思考✓(enable_thinking 不识别);"
-        "官方仅 deepseek-flash(带视觉)+deepseek-v4-pro(未收到图像,不候选); 默认带思考必须显式关",
+        "note": "tested 2026-09-17: image input ✓, thinking:{type:disabled} disables thinking ✓ (enable_thinking is not recognised);"
+        " only deepseek-flash (vision) and deepseek-v4-pro (did not receive images, not a candidate) are offered; thinking is on by default and must be disabled explicitly",
     },
     "local": {
-        # 自托管（vLLM / transformers 的 OpenAI 兼容服务），API Key 可为任意值
+        # self-hosted (OpenAI-compatible vLLM / transformers server); any API key value works
         "base_url": os.environ.get("LOCAL_BASE_URL", "http://127.0.0.1:8000/v1"),
         "model": "local-model",
         "key_env": "LOCAL_API_KEY",
@@ -128,7 +128,7 @@ VENDORS = {
         "think_extra": {},
         "think_params": {},
         "allow_empty": True,
-        "note": "自托管开源权重；模型名用 --model 覆盖，例如 gemma-4-E4B-it",
+        "note": "self-hosted open weights; set the model name with --model, e.g. gemma-4-E4B-it",
     },
     "ling": {
         "base_url": "https://api.tbox.cn/api/llm/v1",
@@ -138,8 +138,8 @@ VENDORS = {
         "nothink_extra": {"thinking": {"type": "disabled"}},
         "think_extra": {},
         "think_params": {},
-        "note": "蚂蚁百灵 Studio (2026-09-18 实测): 图像✓, thinking:{type:disabled} 关思考✓(默认会在正文里"
-        "推理到 max_tokens 截断, 必须显式关); 官方口径每日免费 50 万 token(绑支付宝领取); /models 列表为空, 直接调模型名",
+        "note": "Ant Ling Studio (tested 2026-09-18): images ✓, thinking:{type:disabled} disables thinking ✓ (by default it reasons in the reply"
+        " until max_tokens truncates it, so it must be disabled); free quota of 500k tokens per day; the /models list is empty, call the model name directly",
     },
 }
 
@@ -152,12 +152,12 @@ def load_key(vendor: dict) -> str:
             key = kf.read_text(encoding="utf-8").strip()
     if not key:
         if vendor.get("allow_empty"):
-            return "EMPTY"  # 本地自托管服务不校验 Key
-        sys.exit(f"未找到 {vendor['key_env']}（也无可回落的 {vendor['key_file']}）")
+            return "EMPTY"  # a local self-hosted server does not check the key
+        sys.exit(f"{vendor['key_env']} not set (and no fallback {vendor['key_file']})")
     return key
 
 
-# ---------------------------------------------------------------- 消息与调用
+# ---------------------------------------------------------------- messages and calls
 
 
 def resolve_image(subset_dir: Path, data_root: Path, rec: dict) -> Path | None:
@@ -181,15 +181,15 @@ def build_messages(rec: dict, img_b64: str | None) -> list:
     return [{"role": "user", "content": content}]
 
 
-# 免费层限速（如 Gemini 10 RPM）：全局请求间隔节流
+# free-tier rate limits (e.g. 10 RPM): global spacing between requests
 import threading  # noqa: E402
 
 _rate_lock = threading.Lock()
 _next_ok = [0.0]
 RATE = {"rpm": None}
 
-# 单轮联合置信度诱导（idea5）：答案后在标记行自报 0-100 置信度。
-# 解析时先剥离该行再走原 parse_answer，避免置信度数字污染 T6 月龄等数值抽取。
+# single-turn confidence elicitation (repeat-sampling runs): after the answer, a marked line reports a 0-100 confidence.
+# The line is stripped before parse_answer so that the confidence number cannot leak into numeric answers such as T6 months.
 CONF = {"on": False}
 CONFIDENCE_SUFFIX = (
     "\n\nAfter giving your answer, add one final line of exactly this form:\n"
@@ -214,7 +214,7 @@ def rate_wait():
 
 
 def chat_once(client, vendor, model, messages: list, thinking: bool):
-    """单次带节流与重试的对话调用；messages 由调用方给定（单轮评测与多轮技能共用）。"""
+    """One chat call with throttling and retries; the caller supplies messages (shared by single-turn evaluation and multi-turn skills)."""
     extra = dict(vendor["think_extra"] if thinking else vendor["nothink_extra"])
     params = {"temperature": 0.0, "top_p": 1.0, "max_tokens": 8192}
     if thinking:
@@ -222,7 +222,7 @@ def chat_once(client, vendor, model, messages: list, thinking: bool):
     kwargs = {}
     if not thinking and vendor.get("nothink_effort"):
         kwargs["reasoning_effort"] = vendor["nothink_effort"]
-    last: Exception = RuntimeError("调用未执行")
+    last: Exception = RuntimeError("call not made")
     for attempt in range(1, ev.MAX_ATTEMPTS + 1):
         try:
             rate_wait()
@@ -238,7 +238,7 @@ def chat_once(client, vendor, model, messages: list, thinking: bool):
             )
             msg = resp.choices[0].message
             content = msg.content or ""
-            reasoning = getattr(msg, "reasoning_content", None)  # 思考轨迹留存
+            reasoning = getattr(msg, "reasoning_content", None)  # keep the reasoning trace
             usage = {
                 "prompt_tokens": resp.usage.prompt_tokens,
                 "completion_tokens": resp.usage.completion_tokens,
@@ -257,7 +257,7 @@ def chat_once(client, vendor, model, messages: list, thinking: bool):
             if attempt < ev.MAX_ATTEMPTS:
                 wait = min(2**attempt * 2, 30)
                 log.warning(
-                    "API 失败(%s), 第 %d 次重试, 等待 %ds",
+                    "API failure (%s), retry %d, waiting %ds",
                     type(e).__name__,
                     attempt,
                     wait,
@@ -270,11 +270,11 @@ def call_model(client, vendor, model, rec, img_b64, thinking: bool):
     return chat_once(client, vendor, model, build_messages(rec, img_b64), thinking)
 
 
-# ---------------------------------------------------------------- MCQ / 网格解析
+# ---------------------------------------------------------------- MCQ / grid parsing
 
 
 def parse_letter(text: str, hi: str = "I") -> str | None:
-    """四级回退抽取选项字母（A–hi）。"""
+    """Extract the option letter with four fallback levels (A–hi)."""
     if not text:
         return None
     ms = re.findall(r"answers?\s*(?:is|:|=)\s*\**\s*([A-%s])\b" % hi, text, re.I)
@@ -299,7 +299,7 @@ def parse_grid_cell(text: str) -> str | None:
 
 
 def mcq_native_value(rec: dict, letter: str):
-    """字母 → 任务原生解析值（交给 ev.score_item 判分）。"""
+    """Letter → the task's native parsed value (scored by ev.score_item)."""
     opt = next((o for o in rec["Options"] if o["letter"] == letter), None)
     if opt is None:
         return None, None
@@ -313,17 +313,17 @@ def mcq_native_value(rec: dict, letter: str):
     elif t == "T5":
         val = str(opt["value"])
     elif t == "T6":
-        val = float(opt["value"] * 24 + 12)  # 档中心月龄
+        val = float(opt["value"] * 24 + 12)  # band-centre age in months
     elif t == "T3":
         val = ev.gt_ao_codes(
             str(opt["value"])
-        )  # 组合字符串 → 码列表(与开放题同判分口径)
+        )  # combined string → code list (scored like the open question)
     else:
         val = None
     return val, opt["value"]
 
 
-# ---------------------------------------------------------------- 单条运行
+# ---------------------------------------------------------------- one item
 
 
 def run_one(client, vendor, model, rec, subset_dir, data_root, thinking: bool) -> dict:
@@ -413,7 +413,7 @@ def run_one(client, vendor, model, rec, subset_dir, data_root, thinking: bool) -
                     "score": ev.score_item(pseudo, val) if val is not None else None,
                 }
             )
-        else:  # 标准条目（lite 全量 / S0 / S1 / S2 / S3-P1 / S3-P3）
+        else:  # standard items (full lite / S0 / S1 / S2 / S3-P1 / S3-P3)
             parsed = ev.parse_answer(
                 {
                     "Task": rec["Task"],
@@ -452,7 +452,7 @@ def run_one(client, vendor, model, rec, subset_dir, data_root, thinking: bool) -
     return out
 
 
-# ---------------------------------------------------------------- 汇总
+# ---------------------------------------------------------------- summary
 
 
 def summarize(records: list[dict], model: str) -> dict:
@@ -513,7 +513,7 @@ def summarize(records: list[dict], model: str) -> dict:
     return s
 
 
-# ---------------------------------------------------------------- 装载
+# ---------------------------------------------------------------- loading
 
 
 def load_jsonl(p: Path) -> list:
@@ -527,12 +527,12 @@ def load_jsonl(p: Path) -> list:
 
 
 def load_target(name_or_path: str, data_root_arg: Path | None):
-    """返回 (数据目录, 记录列表, 数据根)。支持 derived/subsets 子集名 / 任意数据集目录(lite 等)。"""
+    """Return (data directory, records, data root). Accepts a derived/subsets name or any dataset directory (lite etc.)."""
     p = Path(name_or_path)
     if not p.exists():
         p = SUBSETS_ROOT / name_or_path
     if not (p / "annotations.jsonl").exists():
-        sys.exit(f"未找到 {p}/annotations.jsonl")
+        sys.exit(f"{p}/annotations.jsonl not found")
     recs = load_jsonl(p / "annotations.jsonl")
     manifest_p = p.parent / "manifest.json"
     if manifest_p.exists():
@@ -544,15 +544,15 @@ def load_target(name_or_path: str, data_root_arg: Path | None):
     elif data_root_arg:
         data_root = data_root_arg.resolve()
     else:
-        data_root = p.resolve()  # lite 等：Image 相对本目录
+        data_root = p.resolve()  # lite etc.: Image is relative to this directory
     return p, recs, data_root
 
 
-# ---------------------------------------------------------------- 离线重判
+# ---------------------------------------------------------------- offline re-scoring
 
 
 def rescore(records_path: Path, subset_dir: Path, sample_ids: set) -> list:
-    """解析逻辑更新后离线重判（不调 API）。"""
+    """Re-score offline after a parser update (no API calls)."""
     src = {r["ID"]: r for r in load_jsonl(subset_dir / "annotations.jsonl")}
     out = []
     for r in load_jsonl(records_path):
@@ -614,7 +614,7 @@ def rescore(records_path: Path, subset_dir: Path, sample_ids: set) -> list:
     return [r for r in out if r["id"] in sample_ids]
 
 
-# ---------------------------------------------------------------- 主流程
+# ---------------------------------------------------------------- main
 
 
 def main():
@@ -622,12 +622,12 @@ def main():
     ap.add_argument(
         "--subset",
         required=True,
-        help="derived/subsets 子集名, 或数据集目录路径(lite/final)",
+        help="a derived/subsets name, or a dataset directory (lite/final)",
     )
     ap.add_argument("--vendor", default="dashscope", choices=sorted(VENDORS))
-    ap.add_argument("--model", default=None, help="覆盖该厂家默认模型名")
+    ap.add_argument("--model", default=None, help="override the vendor's default model name")
     ap.add_argument(
-        "--no-thinking", action="store_true", help="非思考模式(本轮基准主口径)"
+        "--no-thinking", action="store_true", help="non-thinking mode (the main benchmark setting)"
     )
     ap.add_argument("--limit-per-task", type=int, default=None)
     ap.add_argument("--dry-run", action="store_true")
@@ -636,26 +636,26 @@ def main():
         "--data-root",
         type=Path,
         default=None,
-        help="覆盖数据根(无 manifest 时必填, lite 可省)",
+        help="override the data root (required without a manifest; optional for lite)",
     )
     ap.add_argument(
-        "--rpm", type=int, default=None, help="全局请求速率上限(次/分钟), 免费层限速用"
+        "--rpm", type=int, default=None, help="global request-rate cap (per minute), for free-tier limits"
     )
     ap.add_argument(
         "--max-items",
         type=int,
         default=None,
-        help="本次会话最多新跑条数(配合每日配额分天跑)",
+        help="maximum number of new items in this session (for daily quotas)",
     )
     ap.add_argument(
         "--run-tag",
         default=None,
-        help="输出文件名后缀(K 次重复采样时用 run1/run2/run3 区分, 避免断点续跑去重)",
+        help="output file suffix (run1/run2/run3 for K repeat samples, so resuming does not merge them)",
     )
     ap.add_argument(
         "--elicit-confidence",
         action="store_true",
-        help="单轮联合置信度诱导: 答案后附 CONFIDENCE: 0-100 标记行",
+        help="single-turn confidence elicitation: add a CONFIDENCE: 0-100 line after the answer",
     )
     ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
     args = ap.parse_args()
@@ -675,7 +675,7 @@ def main():
             picked += [r for r in recs if r["Task"] == t][: args.limit_per_task]
         recs = picked
 
-    # 每个模型一个独立文件夹，便于查阅
+    # one folder per model
     slug = re.sub(r"[^A-Za-z0-9._-]+", "--", model)
     model_dir = args.out_dir / slug
     (model_dir / "records").mkdir(parents=True, exist_ok=True)
@@ -701,7 +701,7 @@ def main():
     from collections import Counter
 
     log.info(
-        "目标 %s: %d 条 %s | %s/%s | 模式 %s | 数据根 %s",
+        "target %s: %d items %s | %s/%s | mode %s | data root %s",
         subset_dir.name,
         len(recs),
         dict(sorted(Counter(r["Task"] for r in recs).items())),
@@ -711,7 +711,7 @@ def main():
         data_root,
     )
 
-    # 图像可解析性预检
+    # check that every image resolves
     n_img = n_txt = 0
     for r in recs:
         ip = resolve_image(subset_dir, data_root, r)
@@ -719,18 +719,18 @@ def main():
             n_txt += 1
             continue
         if not ip.exists():
-            sys.exit(f"图像缺失: {r['ID']} -> {ip}")
+            sys.exit(f"missing image: {r['ID']} -> {ip}")
         n_img += 1
-    log.info("图像预检: %d 带图 / %d 纯文本, 全部可解析", n_img, n_txt)
+    log.info("image check: %d with image / %d text only, all resolve", n_img, n_txt)
 
     if args.dry_run:
-        log.info("dry-run 结束, 未调用 API")
+        log.info("dry run finished, no API calls made")
         return
 
     if args.rescore:
         records = rescore(records_path, subset_dir, sample_ids)
     else:
-        # 出错记录不算完成，下次续跑会重试（应对免费层每日配额 429）
+        # records with errors do not count as done and are retried on resume (free-tier daily quota, HTTP 429)
         done = (
             {r["id"] for r in load_jsonl(records_path) if not r.get("error")}
             if records_path.exists()
@@ -739,10 +739,10 @@ def main():
         todo = [r for r in recs if r["ID"] not in done]
         if args.max_items:
             todo = todo[: args.max_items]
-        log.info("已完成 %d, 待跑 %d, 记录: %s", len(done), len(todo), records_path)
+        log.info("done %d, to run %d, records: %s", len(done), len(todo), records_path)
         from openai import OpenAI
 
-        # max_retries=0：禁用客户端内部重试(它会绕过 rpm 节流造成 429 风暴)，重试统一走 rate_wait 节流后的 5 次循环
+        # max_retries=0: disable the client's own retries (they bypass the rpm throttle and cause bursts of 429s); retries go through the 5-attempt loop after rate_wait
         client = OpenAI(
             api_key=load_key(vendor),
             base_url=vendor["base_url"],
@@ -776,13 +776,13 @@ def main():
                     )
                 elif n_done % 50 == 0 or n_done == len(todo):
                     log.info(
-                        "[%d/%d] 进度 %.0f%% | 已耗时 %.1f min",
+                        "[%d/%d] progress %.0f%% | elapsed %.1f min",
                         n_done,
                         len(todo),
                         100 * n_done / max(len(todo), 1),
                         (time.time() - t0) / 60,
                     )
-        log.info("请求完成, 耗时 %.1f min", (time.time() - t0) / 60)
+        log.info("requests finished in %.1f min", (time.time() - t0) / 60)
         records = [r for r in load_jsonl(records_path) if r["id"] in sample_ids]
 
     summary = summarize(records, model)
@@ -790,16 +790,16 @@ def main():
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     lines = [
-        f"# v3 评测报告: {subset_dir.name} × {model} ({mode})",
+        f"# v3 evaluation report: {subset_dir.name} × {model} ({mode})",
         "",
-        f"- 总数: {summary['total']} | 解析失败: {summary['n_parse_fail']} | API失败: {summary['n_api_error']} | 截断: {summary['n_truncated']}",
+        f"- total: {summary['total']} | parse failures: {summary['n_parse_fail']} | API failures: {summary['n_api_error']} | truncated: {summary['n_truncated']}",
         "",
         "```json",
         json.dumps(summary, ensure_ascii=False, indent=2),
         "```",
     ]
     report_path.write_text("\n".join(lines), encoding="utf-8")
-    log.info("汇总 -> %s", summary_path)
+    log.info("summary -> %s", summary_path)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""本地 DGM 进化回路（Ollama 版）。
+"""Local DGM evolution loop (Ollama version).
 
-复用 code/evolve.py 的动作空间、提示词、judge 判定；只把
-"评估" 换成 run_local.py、"变异" 换成 Ollama 文本调用。
+Reuses the action space, prompts and judge of code/evolve.py; only
+evaluation is replaced by run_local.py and mutation by an Ollama text call.
 """
 
 from __future__ import annotations
@@ -42,8 +42,8 @@ def ollama_text(model: str, prompt: str, tries: int = 3) -> str:
     if model.startswith("qwen3.5"):
         payload["think"] = False
     if model.startswith("qwen3-vl"):
-        # 该模型在 chat 模板下对"需要选择"的文本提示会无限思考；
-        # raw 模式 + assistant 预填可绕开模板，9 s 内返回合法动作
+        # with the chat template this model thinks without end on text prompts that ask for a choice;
+        # raw mode with a prefilled assistant turn bypasses the template and returns a valid action within 9 s
         body = {
             "model": model,
             "prompt": prompt.rstrip() + '\n\nAssistant: {"action":"',
@@ -51,7 +51,7 @@ def ollama_text(model: str, prompt: str, tries: int = 3) -> str:
             "stream": False,
             "options": {"num_predict": 512, "num_ctx": 16384, "temperature": 0},
         }
-        last = RuntimeError("未调用")
+        last = RuntimeError("not called")
         for i in range(tries):
             try:
                 req = urllib.request.Request(
@@ -65,7 +65,7 @@ def ollama_text(model: str, prompt: str, tries: int = 3) -> str:
                 last = e
                 time.sleep(2 * (i + 1))
         raise last
-    last = RuntimeError("未调用")
+    last = RuntimeError("not called")
     for i in range(tries):
         try:
             req = urllib.request.Request(
@@ -103,7 +103,7 @@ def evaluate(
         tag,
     ]
     if model.startswith("qwen3-vl"):
-        # 该模型强制思考，默认 1024 token 预算会让 T4–T6 大量不可评分
+        # this model always thinks; the default 1024-token budget leaves many T4-T6 items unscorable
         cmd += ["--num-predict", "2048"]
     subprocess.run(
         cmd,
@@ -223,7 +223,7 @@ def main() -> None:
     ap.add_argument(
         "--evolver-api",
         default="",
-        help="若非空，改用该 API 模型（智谱）做提案，如 glm-4.6v",
+        help="if set, use this API model (Zhipu) as the proposer, e.g. glm-4.6v",
     )
     ap.add_argument(
         "--base", default=str(paths.LOCAL / "runs" / "qwen2_5vl_7b" / "baseline.jsonl")
@@ -238,7 +238,7 @@ def main() -> None:
     sd.mkdir(parents=True, exist_ok=True)
     state = EV.State(sd)
     slug = args.model.replace(":", "_").replace(".", "_")
-    # 同一模型会被多轮实验复用；不加后缀会续跑上一轮的记录，把别人的技能当成自己的
+    # one model serves several experiments; without a suffix a run would resume the previous run's records and mistake another skill's records for its own
     if args.evolver_api:
         slug += "_" + args.evolver_api.replace(":", "_").replace(".", "_")
     runs = paths.LOCAL / "runs" / slug
@@ -267,7 +267,7 @@ def main() -> None:
             }
         )
         print(
-            f"[gen0] 种子 z={res['z_median']:+.4f} tasks={res['n_tasks']} n={res['n_items']}",
+            f"[gen0] seed z={res['z_median']:+.4f} tasks={res['n_tasks']} n={res['n_items']}",
             flush=True,
         )
 
@@ -323,7 +323,7 @@ def main() -> None:
             )
 
     print(
-        f"完成：{len(state.data['candidates'])} 个候选，best={state.data['best']}",
+        f"done: {len(state.data['candidates'])} candidates, best={state.data['best']}",
         flush=True,
     )
 

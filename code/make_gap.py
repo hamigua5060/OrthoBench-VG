@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-置信度-稳定性断层分析（idea5）：K 次重复采样 + 单轮联合置信度诱导。
+Confidence-stability gap analysis: K repeat samples + single-turn confidence elicitation.
 
-输入：records/<model>/records/<subset>-base-<tag>.jsonl × K 个 tag（eval_v3 --run-tag）。
-每条目跨 K 轮：
-  - stable = K 轮 parsed_answer 全同；distinct = 不同答案数
-  - conf = 各轮 self_confidence 均值（诱导模式）
-  - 与 lite-base 单次采样答案的一致性（诱导效应/复现性检验）
-输出：
-  - 操纵检查：零方差比例（全部条目 stable = 仪器级确定性）
-  - 稳定率（Wilson CI + Beta(1,1) 后验近似）
-  - 置信度均值；stable vs unstable 的置信度差
-  - gap = P(conf>=阈值 且 unstable)（Wilson CI）
-  - logistic：stable ~ conf（Newton 法，bootstrap 500 次 CI；任务固定效应可选）
-用法：
+Input: records/<model>/records/<subset>-base-<tag>.jsonl for K tags (eval_v3 --run-tag).
+For each item across the K runs:
+  - stable = parsed_answer identical in all K runs; distinct = number of different answers
+  - conf = mean self_confidence over runs (elicitation mode)
+  - agreement with the single lite-base answer (elicitation effect / reproducibility check)
+Output:
+  - manipulation check: share with zero variance (all items stable = deterministic serving)
+  - stability rate (Wilson CI + approximate Beta(1,1) posterior)
+  - mean confidence; confidence difference between stable and unstable items
+  - gap = P(conf >= threshold and unstable) (Wilson CI)
+  - logistic: stable ~ conf (Newton's method, CI from 500 bootstrap resamples; optional task fixed effects)
+Usage:
   python make_gap.py --model qwen3-vl-flash --subset T3-rep --tags run1,run2,run3
 """
 import argparse
@@ -50,7 +50,7 @@ def sval(v):
 
 
 def beta_post(k, n):
-    """Beta(1,1) 后验的均值与近似 95% 区间（正态近似尾部，n>=20 时足够）。"""
+    """Mean and approximate 95% interval of the Beta(1,1) posterior (normal approximation, adequate for n>=20)."""
     if n == 0:
         return None, None, None
     a, b = k + 1, n - k + 1
@@ -60,7 +60,7 @@ def beta_post(k, n):
 
 
 def logistic_fit(x: list[float], y: list[int]):
-    """Newton 法 logistic 回归，返回 (a, b)。"""
+    """Logistic regression by Newton's method; returns (a, b)."""
     n = len(x)
     if len(set(y)) < 2 or len(set(x)) < 2:
         return None
@@ -92,8 +92,8 @@ def main():
             pass
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
-    ap.add_argument("--subset", required=True, help="记录文件名前缀, 如 T3-rep")
-    ap.add_argument("--tags", required=True, help="逗号分隔的 run tag, 如 run1,run2,run3")
+    ap.add_argument("--subset", required=True, help="records file prefix, e.g. T3-rep")
+    ap.add_argument("--tags", required=True, help="comma-separated run tags, e.g. run1,run2,run3")
     ap.add_argument("--conf-threshold", type=float, default=70.0)
     ap.add_argument("--n-boot", type=int, default=500)
     args = ap.parse_args()
@@ -104,7 +104,7 @@ def main():
     for t in tags:
         recs = load_jsonl(RUNS / args.model / "records" / f"{args.subset}-base-{t}.jsonl")
         if not recs:
-            raise SystemExit(f"缺记录: {args.subset}-base-{t}.jsonl")
+            raise SystemExit(f"missing records: {args.subset}-base-{t}.jsonl")
         runs.append({r["id"]: r for r in recs})
     ids = set.intersection(*(set(r) for r in runs))
     intact = {r["id"]: r for r in load_jsonl(RUNS / args.model / "records" / "OrthoBench-VG-lite-base.jsonl")}
@@ -132,14 +132,14 @@ def main():
         "manipulation_check": {
             "n_stable": k_stable,
             "zero_variance_all_items": k_stable == n,
-            "note": "全部条目 K 轮全同 => 仪器级确定性(run-to-run 方差上界=0), 为预设检验的正面结果而非失败" if k_stable == n
-                    else "存在 run-to-run 方差, 可报告稳定性剖面",
+            "note": "all items identical across the K runs => deterministic serving (run-to-run variance bounded at 0); a positive result of the pre-specified check" if k_stable == n
+                    else "run-to-run variance present; stability profile reportable",
         },
         "stability_rate": {"k": k_stable, "n": n, "rate": round(k_stable / n, 4),
                            "wilson95": [round(lo, 4), round(hi, 4)],
                            "beta11_post": {"mean": round(bm, 4), "ci95": [round(blo, 4), round(bhi, 4)]}},
     }
-    # 置信度
+    # confidence
     withc = [r for r in rows if r["conf"] is not None]
     if withc:
         cs = [r["conf"] for r in withc if r["stable"]]
@@ -156,8 +156,8 @@ def main():
         glo, ghi = st.wilson_ci(kgap, ng)
         res["gap"] = {"k": kgap, "n": ng, "rate": round(kgap / ng, 4),
                       "wilson95": [round(glo, 4), round(ghi, 4)],
-                      "def": f"conf>={args.conf_threshold} 且 K 轮答案不全同"}
-        # logistic: stable ~ conf（bootstrap CI）
+                      "def": f"conf>={args.conf_threshold} and answers not identical across the K runs"}
+        # logistic: stable ~ conf (bootstrap CI)
         xs = [r["conf"] / 100.0 for r in withc]
         ys = [r["stable"] for r in withc]
         fit = logistic_fit(xs, ys)
@@ -174,13 +174,13 @@ def main():
                 "intercept": round(fit[0], 3), "slope_per_100conf": round(fit[1], 3),
                 "boot95_slope": [round(boots[int(0.025 * len(boots))], 3),
                                  round(boots[int(0.975 * len(boots)) - 1], 3)] if boots else None}
-    # 与 lite-base 单次采样的一致性（诱导效应 / 复现性）
+    # agreement with the single lite-base sample (elicitation effect / reproducibility)
     bs = [r["base_same"] for r in rows if r["base_same"] is not None]
     if bs:
         kb = sum(bs)
         res["consistency_with_lite_base"] = {"k": kb, "n": len(bs), "rate": round(kb / len(bs), 4),
-                                             "note": "K 轮众数答案 == lite-base 单次采样答案的条目占比"}
-    # 分任务
+                                             "note": "share of items whose modal answer over the K runs equals the single lite-base answer"}
+    # per task
     by_task = {}
     for r in rows:
         d = by_task.setdefault(r["task"], {"n": 0, "k_stable": 0})

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-论文图件生成（Figure 1-5, 英文标签, 300dpi, PNG+PDF）。
+Paper figures (Figures 1-5, English labels, 300 dpi, PNG + PDF).
 
-Fig1 任务×模型热图（逐任务列 min-max 归一化, 标注原始值）
-Fig2 T1 偏置谱系（敏感度-特异度散布）
-Fig3 T4 混淆矩阵对比（塌缩型 vs 有序型, 3 代表模型）
-Fig4 T3 答案塌缩证据（各模型 top 答案占比 vs GT 6%）
-Fig5 T6 预测-真值散点（3 代表模型: 先验锚定 vs 真跟踪）
+Fig1 task × model heat map (min-max normalised per task column, raw values annotated)
+Fig2 T1 bias spectrum (sensitivity-specificity scatter)
+Fig3 T4 confusion matrices (collapsed vs ordinal, 3 representative models)
+Fig4 T3 answer collapse (top-answer share per model vs 6% in the GT)
+Fig5 T6 prediction vs ground truth (3 representative models: prior anchoring vs real tracking)
 
-输出: figures/generated/fig{1..5}_*.{png,pdf}
+Output: figures/generated/fig{1..5}_*.{png,pdf}
 """
 import json
 from collections import Counter
@@ -60,7 +60,7 @@ def scored(m, t, **kw):
     return rs
 
 
-# ---------------- Fig1: 热图 ----------------
+# ---------------- Fig1: heat map ----------------
 def fig1():
     tasks = [
         ("T1 Acc", lambda m: sum(r["score"]["exact"] for r in scored(m, "T1")) / max(1, len(scored(m, "T1"))), "{:.1%}"),
@@ -133,8 +133,8 @@ def _mae(m):
     return sum(r["score"]["abs_err"] for r in rs) / max(1, len(rs))
 
 
-# ---------------- Fig2: T1 偏置谱系 ----------------
-# 左上聚集三点的手工引线偏移(单位: 点)
+# ---------------- Fig2: T1 bias spectrum ----------------
+# manual leader-line offsets for the three clustered points at top left (points)
 _LABEL_OFF = {"Qwen3-VL-Plus": (-104, -24, True), "GLM-4.6V": (-90, 10, True),
               "ERNIE-4.5T-VL": (-80, 8, True), "GLM-4.5V": (10, 9, False),
               "DS-V4.1-Flash": (-26, -20, True)}
@@ -169,14 +169,14 @@ def fig2():
     plt.close(fig)
 
 
-# ---------------- Fig3: T4 混淆矩阵 ----------------
+# ---------------- Fig3: T4 confusion matrices ----------------
 def fig3():
     picks = ["qwen3-vl-flash", "ernie-4.5-turbo-vl", "ling-3.0-flash-vl"]
     titles = {"qwen3-vl-flash": "Qwen3-VL-Flash (QWK 0.06,\ncollapse to grade 0)",
               "ernie-4.5-turbo-vl": "ERNIE-4.5T-VL (QWK 0.19,\ncollapse to grade 2)",
               "ling-3.0-flash-vl": "Ling-3.0-Flash-VL (QWK 0.32,\nordered errors)"}
     fig, axes = plt.subplots(1, 3, figsize=(10.5, 3.6))
-    # 三模型共同已判分条目交集: 保证同一测试集、行边际严格一致(未解析条目逐模型不同, 不能各删各的)
+    # intersection of items scored for all three models: same test set and identical row margins (unparsed items differ by model, so they cannot be dropped per model)
     sets = [{r["id"] for r in scored(m, "T4") if isinstance(r.get("parsed_answer"), int)} for m in picks]
     common = set.intersection(*sets)
     for ax, m in zip(axes, picks):
@@ -201,7 +201,7 @@ def fig3():
     plt.close(fig)
 
 
-# ---------------- Fig4: T3 塌缩 ----------------
+# ---------------- Fig4: T3 collapse ----------------
 def fig4():
     shares, uniqs, names = [], [], []
     for m, d in MODELS:
@@ -229,7 +229,7 @@ def fig4():
     plt.close(fig)
 
 
-# ---------------- Fig5: T6 散点 ----------------
+# ---------------- Fig5: T6 scatter ----------------
 def fig5():
     picks = ["ling-3.0-flash-vl", "glm-4.6v", "qwen3-vl-flash"]
     titles = {"ling-3.0-flash-vl": "Ling-3.0-Flash-VL (MAE 33.1)",
@@ -258,7 +258,7 @@ def fig5():
     plt.close(fig)
 
 
-# ---------------- Fig6: 基准构建与评测流水线（代码绘制总览图） ----------------
+# ---------------- Fig7 (draft): benchmark construction and evaluation pipeline (code-drawn overview) ----------------
 def fig7():
     from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
     fig, ax = plt.subplots(figsize=(10.5, 4.7))
@@ -281,7 +281,7 @@ def fig7():
     W, H, Y1, Y2 = 3.05, 1.72, 2.62, 0.34
     G = 0.42
     X = [0.28, 0.28 + W + G, 0.28 + 2 * (W + G)]
-    # 上排（左→右）：1 数据源 → 2 统一格式 → 3 同质化审计
+    # top row (left → right): 1 sources → 2 unified format → 3 homogeneity audit
     box(X[0], Y1, W, H, "1 · Five public datasets",
         "MURA · GRAZPEDWRI-DX\nOAI · VerSe · RSNA bone age\nsix tasks T1–T6")
     box(X[1], Y1, W, H, "2 · Unified open-ended format",
@@ -289,7 +289,7 @@ def fig7():
     box(X[2], Y1, W, H, "3 · Homogeneity audit",
         "image (MD5) · patient · examination\n8,497 items · 8,083 unique images\n−1,003 records (10.6%)",
         fc="#fdf6ec", ec="#c99a4b")
-    # 下排（右→左）：4 lite 抽样 → 5 评测 → 6 判分与行为分析
+    # bottom row (right → left): 4 lite sampling → 5 evaluation → 6 scoring and behaviour analysis
     box(X[2], Y2, W, H, "4 · Deterministic stratified sample",
         "OrthoBench-VG-lite\n4,631 items · 4,217 images\nsystematic by item ID (no RNG)",
         fc="#fdf6ec", ec="#c99a4b")
@@ -299,7 +299,7 @@ def fig7():
     box(X[0], Y2, W, H, "6 · Scoring & behavioural analyses",
         "single parser v3.2\ncollapse · prior-override · MCQ probe\nperturbation arms · K = 3 repeats",
         fc="#eef7f0", ec="#5b8a6e")
-    # 箭头：1→2→3（上排右向），3→4（右侧向下），4→5→6（下排左向）
+    # arrows: 1→2→3 (top row, rightwards), 3→4 (down on the right), 4→5→6 (bottom row, leftwards)
     for (xa, xb) in ((0, 1), (1, 2)):
         arrow(X[xa] + W + 0.03, Y1 + H / 2, X[xb] - 0.03 - 0.10, Y1 + H / 2)
     arrow(X[2] + W / 2, Y1 - 0.03, X[2] + W / 2, Y2 + H + 0.03)
@@ -313,6 +313,10 @@ def fig7():
 
 
 if __name__ == "__main__":
+    import sys
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     fig1()
     fig2()
     fig3()

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-运行中审计器（制度化"早发现"）：任何一轮评测跑完一批后立即调用，输出
-  1) 完成度与错误/解析失败率
-  2) 各任务答案多样性（唯一答案数 / top 答案占比 = 塌缩预警）
-  3) token 与费用外推（按厂商价格表）
-  4) 可选: 与另一模式记录按 pair_id 对齐的早期 Δ 读数
-用法:
+In-run auditor (catches problems early): call it after every evaluation batch. It reports
+  1) completion and error / parse-failure rates
+  2) answer diversity per task (number of distinct answers / top-answer share = collapse warning)
+  3) token use and projected cost (vendor price table)
+  4) optional: early Δ against records of another mode, aligned by pair_id
+Usage:
   python audit_run.py --run records/deepseek-flash/records/OrthoBench-VG-lite-thinking.jsonl \
                       [--vendor deepseek] [--mode thinking] [--compare ../OrthoBench-VG-lite-base.jsonl]
-退出码 2 = 触发预警（塌缩/解析率/费用外推超阈），供批处理脚本阻断后续批次。
+Exit code 2 = a warning fired (collapse / parse rate / projected cost over threshold), so batch scripts can stop further batches.
 """
 import argparse
 import json
@@ -17,11 +17,11 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-PRICE = {  # 元/百万token: (输入, 输出); deepseek 区分时段由调用方传入倍率
+PRICE = {  # CNY per million tokens: (input, output); for deepseek the caller passes a time-of-day multiplier
     "dashscope": (0.15, 1.5), "zhipu": (1.0, 3.0), "qianfan": (3.0, 9.0),
     "deepseek": (1.0, 4.0), "ling": (0.0, 0.0), "kimi": (20.0, 100.0),
 }
-WARN = {"parse_fail": 0.05, "collapse_share": 0.90, "cost_project": None}  # cost_project 由调用方注入
+WARN = {"parse_fail": 0.05, "collapse_share": 0.90, "cost_project": None}  # cost_project is set by the caller
 
 
 def load(p):
@@ -40,10 +40,10 @@ def main():
     ap.add_argument("--run", required=True)
     ap.add_argument("--vendor", default=None)
     ap.add_argument("--mode", default="base")
-    ap.add_argument("--compare", default=None, help="另一模式记录(如非思考), 输出早期Δ")
+    ap.add_argument("--compare", default=None, help="records of another mode (e.g. non-thinking); prints an early Δ")
     ap.add_argument("--total", type=int, default=4631)
-    ap.add_argument("--cost-cap", type=float, default=None, help="费用外推上限(元), 超限预警")
-    ap.add_argument("--no-collapse-warn", action="store_true", help="MCQ 等协议下答案本就受限时关闭塌缩预警")
+    ap.add_argument("--cost-cap", type=float, default=None, help="cap on projected cost (CNY); warns when exceeded")
+    ap.add_argument("--no-collapse-warn", action="store_true", help="disable the collapse warning when the answer set is restricted by design (e.g. MCQ)")
     args = ap.parse_args()
 
     recs = load(args.run)
@@ -54,13 +54,13 @@ def main():
         print("no records yet")
         sys.exit(0)
 
-    print(f"== 审计 {args.run}")
-    print(f"成功 {n}/{args.total} ({n/args.total:.0%}) | API错误 {len(recs)-n} | 解析失败 {sum(1 for r in ok if not r.get('parse_ok'))}")
+    print(f"== audit {args.run}")
+    print(f"ok {n}/{args.total} ({n/args.total:.0%}) | API errors {len(recs)-n} | parse failures {sum(1 for r in ok if not r.get('parse_ok'))}")
     pf = sum(1 for r in ok if not r.get("parse_ok")) / n
     if pf > WARN["parse_fail"]:
-        warns.append(f"解析失败率 {pf:.1%} > {WARN['parse_fail']:.0%}")
+        warns.append(f"parse-failure rate {pf:.1%} > {WARN['parse_fail']:.0%}")
 
-    # 答案多样性 / 塌缩预警（逐任务）
+    # answer diversity / collapse warning (per task)
     for t in ["T1", "T2", "T3", "T4", "T5", "T6"]:
         rs = [r for r in ok if r["task"] == t and r.get("parsed_answer") is not None]
         if len(rs) < 30:
@@ -71,33 +71,33 @@ def main():
         share = cnt / len(rs)
         flag = ""
         if (not args.no_collapse_warn) and share > WARN["collapse_share"]:
-            flag = " ⚠️塌缩"
-            warns.append(f"{t} top答案占比 {share:.0%}（{top[:40]}）")
-        print(f"  {t}: n={len(rs)} 唯一答案={uniq} top占比={share:.0%}{flag}")
+            flag = " ⚠️collapse"
+            warns.append(f"{t} top-answer share {share:.0%} ({top[:40]})")
+        print(f"  {t}: n={len(rs)} distinct={uniq} top share={share:.0%}{flag}")
 
-    # token / 费用外推
+    # tokens / projected cost
     tin = sum(r.get("usage_prompt_tokens") or 0 for r in ok)
     tout = sum(r.get("usage_completion_tokens") or 0 for r in ok)
     if args.vendor:
         pin, pout = PRICE.get(args.vendor, (None, None))
         if pin is not None:
             proj = (tin / n * args.total * pin + tout / n * args.total * pout) / 1e6
-            print(f"  token均: 入 {tin/n:.0f} / 出 {tout/n:.0f} -> 全量费用外推 ≈ ¥{proj:.1f}")
+            print(f"  mean tokens: in {tin/n:.0f} / out {tout/n:.0f} -> projected full-run cost ≈ ¥{proj:.1f}")
             if args.cost_cap and proj > args.cost_cap:
-                warns.append(f"费用外推 ¥{proj:.1f} > 上限 ¥{args.cost_cap}")
+                warns.append(f"projected cost ¥{proj:.1f} > cap ¥{args.cost_cap}")
 
-    # 截断率
+    # truncation rate
     tr = sum(1 for r in ok if r.get("finish_reason") == "length") / n
     if tr > 0.10:
-        warns.append(f"截断率 {tr:.1%} > 10%")
+        warns.append(f"truncation rate {tr:.1%} > 10%")
     if tr:
-        print(f"  截断率 {tr:.1%}")
+        print(f"  truncation rate {tr:.1%}")
 
-    # 早期 Δ（与另一模式按 pair_id 对齐, exact 类指标）
+    # early Δ (aligned with the other mode by pair_id, exact-match metrics)
     if args.compare:
         other = {r["id"]: r for r in load(args.compare) if not r.get("error") and r.get("score")}
         from collections import defaultdict
-        agg = defaultdict(lambda: [0, 0, 0])  # task: [n共同, exact本, exact彼]
+        agg = defaultdict(lambda: [0, 0, 0])  # task: [n shared, exact this, exact other]
         for r in ok:
             o = other.get(r.get("pair_id") or r["id"].split("__")[0])
             if o is None or r.get("score") is None:
@@ -109,17 +109,17 @@ def main():
             a[0] += 1
             a[1] += r["score"][key]
             a[2] += o["score"].get(key, o["score"].get("exact_set", 0))
-        print("  早期Δ(本 vs 彼, 共同条目 exact):")
+        print("  early Δ (this vs other, exact on shared items):")
         for t, (m, a, b) in sorted(agg.items()):
             if m >= 20:
-                print(f"    {t}: n={m} 本 {a/m:.1%} vs 彼 {b/m:.1%} (Δ{(a-b)/m:+.1%})")
+                print(f"    {t}: n={m} this {a/m:.1%} vs other {b/m:.1%} (Δ{(a-b)/m:+.1%})")
 
     if warns:
-        print("!! 预警:")
+        print("!! warnings:")
         for w in warns:
             print("   -", w)
         sys.exit(2)
-    print("审计通过 ✓")
+    print("audit passed ✓")
 
 
 if __name__ == "__main__":

@@ -463,6 +463,10 @@ def fig6():
 
 
 if __name__ == "__main__":
+    import sys
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     fig1()
     fig2()
     fig3()

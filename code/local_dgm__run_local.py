@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""本地 Ollama 模型上执行技能包（DGM 本地实验）。
+"""Run a skill program on a local Ollama model (local DGM experiments).
 
-与 skill_runner 同一套技能 schema 与解析口径，只是把远端 API 换成 Ollama /api/chat。
-只取 message.content，绝不取 message.thinking。
+Same skill schema and parsing as skill_runner; only the remote API is replaced by Ollama /api/chat.
+Only message.content is used, never message.thinking.
 
   python run_local.py --model qwen2.5vl:7b --skill ../experiments/dgm-skill/skills/identity/skill.json \
       --records subset_240.jsonl --out runs/qwen2.5vl7b --tag baseline
@@ -47,7 +47,7 @@ def call_ollama(
     }
     if model in THINK_OFF:
         payload["think"] = False
-    last = RuntimeError("未调用")
+    last = RuntimeError("not called")
     for i in range(retries):
         t0 = time.time()
         try:
@@ -189,7 +189,7 @@ def main() -> None:
                 pass
     todo = [r for r in recs if r["ID"] not in done]
     print(
-        f"{args.model} | 技能 {skill['skill_id']} | 已完成 {len(done)} | 待跑 {len(todo)}",
+        f"{args.model} | skill {skill['skill_id']} | done {len(done)} | to run {len(todo)}",
         flush=True,
     )
 
@@ -210,10 +210,10 @@ def main() -> None:
             if i % 20 == 0 or i == len(todo):
                 el = time.time() - t0
                 print(
-                    f"  [{i}/{len(todo)}] {el / 60:.1f} min，{el / i:.2f}s/条",
+                    f"  [{i}/{len(todo)}] {el / 60:.1f} min, {el / i:.2f}s/item",
                     flush=True,
                 )
-    print(f"完成 -> {path}", flush=True)
+    print(f"done -> {path}", flush=True)
 
 
 if __name__ == "__main__":

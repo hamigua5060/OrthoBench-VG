@@ -17,7 +17,7 @@
     "z_p05": -0.0772,
     "accepted": false
   },
-  "note": "预设协议 §4/§9：前 6 代无 accept → 记录进化无效，用归档中综合指数最高者进入迁移阶段",
+  "note": "pre-specified protocol: no accept in the first 6 generations → evolution recorded as ineffective; the archive candidate with the highest composite index goes to the transfer stage",
   "archive": [
     {
       "id": "gen0_seed",

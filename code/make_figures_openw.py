@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""11 列版图件：Fig1 热图 / Fig2 T1 操作点 / Fig4 T3 坍缩 / Fig5 T6 散点。
+"""11-column figures: Fig1 heat map / Fig2 T1 operating points / Fig4 T3 collapse / Fig5 T6 scatter.
 
-与原 make_figures.py 同风格，区别是纳入四个自托管开源权重列，
-并在 Fig2/Fig4 用不同标记区分 API 列与开源列。
-输出到 figures/generated-openw/；期刊终稿由 make_figures_npj.py 生成到 figures/main/。
+Same style as make_figures.py, but with the four self-hosted open-weight columns,
+and Fig2/Fig4 use different markers for API and open-weight columns.
+Output goes to figures/generated-openw/; the journal versions are made by make_figures_npj.py.
 """
 import json
 import sys
@@ -35,7 +35,7 @@ plt.rcParams.update({
     "savefig.bbox": "tight",
 })
 
-# (记录目录, 图例名, 数据根, 类型)
+# (records directory, legend name, data root, type)
 MODELS = [
     ("qwen3-vl-flash", "Qwen3-VL-Flash", RUNS, "api"),
     ("qwen3-vl-plus", "Qwen3-VL-Plus", RUNS, "api"),
@@ -129,7 +129,7 @@ def fig1():
             ax.text(j, i, raw[i][j], ha="center", va="center",
                     fontsize=8.5, color="white" if M[i, j] < 0.6 else "black",
                     fontweight="bold" if best else "normal")
-    # 分隔线：API 列与开源列
+    # divider between API and open-weight columns
     n_api = sum(1 for *_, k in MODELS if k == "api")
     ax.axhline(n_api - 0.5, color="white", lw=2.2)
     cb = fig.colorbar(im, ax=ax, shrink=0.85, pad=0.02)
@@ -141,7 +141,7 @@ def fig1():
 
 
 # ---------------- Fig2 ----------------
-# (dx, dy, 是否画引线, 水平对齐)
+# (dx, dy, draw leader line, horizontal alignment)
 _OFF = {
     "GLM-4.6V": (-14, 30, True, "right"),
     "Qwen3-VL-Plus": (-14, 2, True, "right"),
@@ -252,6 +252,10 @@ def fig5():
 
 
 if __name__ == "__main__":
+    import sys
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     fig1()
     fig2()
     fig4()

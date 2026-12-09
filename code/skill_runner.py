@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""技能包执行器：DGM 式技能进化的评测端。
+"""Skill-program runner: the evaluation side of DGM-style skill evolution.
 
-技能是**可执行程序**（views + plan + answer_contract），由本脚本解释执行，而不是一段
-自由文本提示。这样七个厂商走同一条代码路径，跨模型比较才干净；变异也才有明确的
-可编辑对象（schema 见预设协议第 3 节，规则在本文件与 evolve.py 中实现）。
+A skill is an **executable program** (views + plan + answer_contract) interpreted by this script, not a piece of
+free-text prompt. All seven vendors therefore share one code path, which keeps cross-model comparisons clean, and mutations
+have a well-defined object to edit (the schema and rules are implemented in this file and in evolve.py).
 
-记录格式与 eval_v3.run_one 一致，额外字段：skill_id / skill_hash / n_turns / turns[]。
-因此 stats_v3 / make_iiu 可直接消费。
+Records have the format of eval_v3.run_one plus the fields skill_id / skill_hash / n_turns / turns[],
+so stats_v3 / make_iiu can read them directly.
 
-用法:
+Usage:
   python skill_runner.py --skill skills/textbook_v1/skill.json \
       --subset splits_dgm/val --vendor zhipu --model glm-4.6v --no-thinking --limit-per-task 2
 """
@@ -31,8 +31,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import eval_qwen3vl as ev  # noqa: E402  解析器/判分（模块级校验 DashScope Key）
-import eval_v3 as ev3  # noqa: E402  厂家表/Key/节流/记录汇总
+import eval_qwen3vl as ev  # noqa: E402  parser / scoring
+import eval_v3 as ev3  # noqa: E402  vendor table / keys / throttling / summaries
 
 from PIL import Image, ImageDraw  # noqa: E402
 
@@ -53,37 +53,37 @@ MAX_SIDE_DEFAULT = 1600
 log = logging.getLogger("skill_runner")
 
 
-# ---------------------------------------------------------------- 技能装载
+# ---------------------------------------------------------------- skill loading
 
 
 def load_skill(path: Path) -> tuple[dict, str]:
     skill = json.loads(path.read_text(encoding="utf-8"))
     for k in ("skill_id", "views", "plan", "answer_contract"):
         if k not in skill:
-            sys.exit(f"skill 缺字段 {k}: {path}")
+            sys.exit(f"skill is missing field {k}: {path}")
 
     names = set()
     for v in skill["views"]:
         if v["name"] in names:
-            sys.exit(f"view 重名: {v['name']}")
+            sys.exit(f"duplicate view name: {v['name']}")
         names.add(v["name"])
         for op in v.get("ops", []):
             if op.get("type") not in ALLOWED_OPS:
-                sys.exit(f"未授权算子 {op.get('type')}（白名单见预设协议第 3 节）")
+                sys.exit(f"operator not allowed: {op.get('type')} (see ALLOWED_OPS)")
 
     for st in skill["plan"]:
         for img in st.get("images", []):
             if img not in names:
-                sys.exit(f"plan 引用了不存在的 view: {img}")
+                sys.exit(f"plan refers to an unknown view: {img}")
         gate = st.get("gate", "always")
         if gate not in ALLOWED_GATES:
-            sys.exit(f"未授权 gate: {gate}")
+            sys.exit(f"gate not allowed: {gate}")
 
     canon = json.dumps(skill, ensure_ascii=False, sort_keys=True).encode("utf-8")
     return skill, hashlib.sha256(canon).hexdigest()
 
 
-# ---------------------------------------------------------------- 图像算子
+# ---------------------------------------------------------------- image operators
 
 
 def _apply(img: Image.Image, op: dict) -> Image.Image:
@@ -133,11 +133,11 @@ def _apply(img: Image.Image, op: dict) -> Image.Image:
             [int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h)], fill=fill
         )
         return canvas
-    raise ValueError(f"未实现算子: {t}")
+    raise ValueError(f"operator not implemented: {t}")
 
 
 def build_view(img: Image.Image, ops: list) -> tuple[Image.Image, bool]:
-    """返回 (图像, 是否被改动过)。未改动时用原图字节，保持与基线口径完全一致。"""
+    """Return (image, modified?). An unmodified image keeps the original bytes, exactly as in the baseline."""
     out = img
     for op in ops:
         out = _apply(out, op)
@@ -152,7 +152,7 @@ def to_data_url(img: Image.Image, changed: bool, original_bytes: bytes | None) -
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-# ---------------------------------------------------------------- 解析（与 eval_v3 同口径）
+# ---------------------------------------------------------------- parsing (same as eval_v3)
 
 
 def parse_and_score(rec: dict, text: str) -> dict:
@@ -198,8 +198,8 @@ def parse_and_score(rec: dict, text: str) -> dict:
 
 
 def contract_ok(text: str, skill: dict) -> bool:
-    """上一轮是否遵守答案契约。契约要求标记时以标记为准——空检测列表（"未见骨折"）
-    是合法预测，不该被当成解析失败再问一遍。"""
+    """Did the previous turn follow the answer contract? When the contract requires a marker, the marker decides; an empty detection list ("no fracture seen")
+    is a valid prediction and must not be treated as a parse failure and asked again."""
     fmt = (skill.get("answer_contract") or {}).get("format", "") or ""
     if re.search(r"ANSWER", fmt, re.I):
         return bool(re.search(r"ANSWER\s*[:：]", text or "", re.I))
@@ -207,12 +207,12 @@ def contract_ok(text: str, skill: dict) -> bool:
 
 
 def strip_to_answer(text: str) -> str:
-    """answer_contract.strip_reasoning：若出现 ANSWER: 标记，只保留标记之后的内容。"""
+    """answer_contract.strip_reasoning: if an ANSWER: marker is present, keep only what follows it."""
     ms = list(re.finditer(r"ANSWER\s*[:：]", text or "", re.I))
     return text[ms[-1].start() :] if ms else (text or "")
 
 
-# ---------------------------------------------------------------- 单条执行
+# ---------------------------------------------------------------- one item
 
 
 def render(tpl: str, rec: dict, skill: dict) -> str:
@@ -276,7 +276,7 @@ def run_one(
         if name not in view_cache:
             spec = next(v for v in skill["views"] if v["name"] == name)
             if base_img is None:
-                raise ValueError(f"{rec['ID']} 无图像，但 plan 需要 view {name}")
+                raise ValueError(f"{rec['ID']} has no image but the plan needs view {name}")
             im, changed = build_view(base_img, spec.get("ops", []))
             view_cache[name] = to_data_url(im, changed, original_bytes)
         return view_cache[name]
@@ -384,11 +384,11 @@ def run_one(
     return out
 
 
-# ---------------------------------------------------------------- 主流程
+# ---------------------------------------------------------------- main
 
 
 def dedupe(records: list[dict]) -> list[dict]:
-    """同一 id 多次写入时只保留一条：优先非 error，其次最后写入。"""
+    """Keep one record per id: a non-error record first, otherwise the last one written."""
     best: dict[str, dict] = {}
     for r in records:
         cur = best.get(r["id"])
@@ -399,12 +399,12 @@ def dedupe(records: list[dict]) -> list[dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--skill", required=True, help="skill.json 路径")
-    ap.add_argument("--subset", default=None, help="切分目录（含 annotations.jsonl）")
+    ap.add_argument("--skill", required=True, help="path to skill.json")
+    ap.add_argument("--subset", default=None, help="split directory (containing annotations.jsonl)")
     ap.add_argument(
         "--records",
         default=None,
-        help="直接指定 jsonl（splits_dgm/dev|val|test.jsonl）",
+        help="a jsonl file directly (splits_dgm/dev|val|test.jsonl)",
     )
     ap.add_argument("--vendor", default="zhipu", choices=sorted(ev3.VENDORS))
     ap.add_argument("--model", default=None)
@@ -418,13 +418,13 @@ def main() -> None:
     ap.add_argument(
         "--no-image",
         action="store_true",
-        help="只发技能文本、不附图像（S2 文本地板臂用）",
+        help="send the skill text without the image (for the S2 text-only arm)",
     )
     ap.add_argument("--out-dir", type=Path, default=ev3.OUT_DIR)
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     if not args.subset and not args.records:
-        ap.error("--subset 与 --records 至少给一个")
+        ap.error("give --subset or --records")
 
     ev3.RATE["rpm"] = args.rpm
     skill, skill_hash = load_skill(Path(args.skill))
@@ -480,7 +480,7 @@ def main() -> None:
     from collections import Counter
 
     log.info(
-        "技能 %s (%s…, %d 步) | %s × %d 条 %s",
+        "skill %s (%s…, %d steps) | %s × %d items %s",
         skill["skill_id"],
         skill_hash[:12],
         len(skill["plan"]),
@@ -492,10 +492,10 @@ def main() -> None:
     for r in recs:
         ip = ev3.resolve_image(subset_dir, data_root, r)
         if ip is not None and not ip.exists():
-            sys.exit(f"图像缺失: {r['ID']} -> {ip}")
+            sys.exit(f"missing image: {r['ID']} -> {ip}")
 
     if args.dry_run:
-        log.info("dry-run 结束，未调用 API。记录将写入 %s", records_path)
+        log.info("dry run finished, no API calls made. Records would go to %s", records_path)
         return
 
     prior = dedupe(ev3.load_jsonl(records_path)) if records_path.exists() else []
@@ -503,7 +503,7 @@ def main() -> None:
     todo = [r for r in recs if r["ID"] not in done]
     if args.max_items:
         todo = todo[: args.max_items]
-    log.info("已完成 %d，待跑 %d", len(done), len(todo))
+    log.info("done %d, to run %d", len(done), len(todo))
 
     from openai import OpenAI
 
@@ -562,7 +562,7 @@ def main() -> None:
     (model_dir / f"summary_{stem}.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
     )
-    log.info("汇总 -> %s", model_dir / f"summary_{stem}.json")
+    log.info("summary -> %s", model_dir / f"summary_{stem}.json")
 
 
 if __name__ == "__main__":

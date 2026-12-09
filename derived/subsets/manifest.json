@@ -5,11 +5,11 @@
   "sampling_seed": 20260817,
   "build_seed": 42,
   "schema_additions": {
-    "pair_id": "原数据集 ID，跨子集配对键",
-    "subset": "子集标签",
-    "image_root": "source=相对 data_root / subset=相对本子集目录 / none=无图",
-    "Options/AnswerLetter": "S3-P2 MCQ 字段（letter→value→display）",
-    "grid_answer": "S4 的 GT 格子标签"
+    "pair_id": "original dataset ID, the pairing key across subsets",
+    "subset": "subset label",
+    "image_root": "source = relative to data_root / subset = relative to this subset directory / none = no image",
+    "Options/AnswerLetter": "S3-P2 MCQ fields (letter→value→display)",
+    "grid_answer": "GT cell label of S4"
   },
   "subsets": {
     "S0-main": {
@@ -22,21 +22,21 @@
         "T5": 200,
         "T6": 200
       },
-      "note": "主验证集 n=200/任务"
+      "note": "main validation set n=200/task"
     },
     "S1-occlude-lesion": {
       "n": 200,
       "by_task": {
         "T2": 200
       },
-      "note": "T2 病灶遮挡：GT框+5px，20px环带中值填充，σ=3羽化"
+      "note": "T2 lesion occlusion: GT box +5 px, median fill from a 20 px ring, σ=3 feathering"
     },
     "S1-occlude-random": {
       "n": 200,
       "by_task": {
         "T2": 200
       },
-      "note": "T2 随机对照：同尺寸、IoU=0（random_boxes 字段记录位置）"
+      "note": "T2 random control: same size, IoU=0 (positions in the random_boxes field)"
     },
     "S2-textonly": {
       "n": 1200,
@@ -48,7 +48,7 @@
         "T5": 200,
         "T6": 200
       },
-      "note": "纯文本地板：去图，题干原样（T3 码表与 T6 性别按计划保留）"
+      "note": "text-only floor: image removed, question unchanged (T3 code list and T6 sex kept by design)"
     },
     "S3-P1-paraphrase": {
       "n": 1200,
@@ -60,7 +60,7 @@
         "T5": 200,
         "T6": 200
       },
-      "note": "题干改写（首句模板替换，定义块保留；orig_question 留档）"
+      "note": "question paraphrase (first sentence replaced by a template, definition block kept; orig_question retained)"
     },
     "S3-P2-mcq": {
       "n": 800,
@@ -70,7 +70,7 @@
         "T5": 200,
         "T6": 200
       },
-      "note": "MCQ化：T1/T4/T5/T6，干扰项=GT邻域；AnswerLetter 为 GT 字母"
+      "note": "multiple choice: T1/T4/T5/T6, distractors = GT neighbourhood; AnswerLetter is the GT letter"
     },
     "S3-P3-context": {
       "n": 1200,
@@ -82,14 +82,14 @@
         "T5": 200,
         "T6": 200
       },
-      "note": "题干前注入1句无关临床背景"
+      "note": "one irrelevant clinical sentence injected before the question"
     },
     "S4-grid": {
       "n": 200,
       "by_task": {
         "T2": 200
       },
-      "note": "3×3网格锚定：GT=最大GT框中心所在格，9选1"
+      "note": "3×3 grid anchoring: GT = cell containing the centre of the largest GT box, 1 of 9"
     }
   }
 }

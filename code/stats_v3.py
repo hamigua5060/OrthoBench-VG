@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-OrthoBench-VG v3 统计检验工具（实验计划 v3 §3.2）。纯标准库实现。
+OrthoBench-VG v3 statistical tests, standard library only.
 
-检验族:
-  wilson      Wilson score CI（比例的区间估计）
-  binom       精确二项检验（单侧/双侧, vs 基线或随机线）
-  mcnemar     McNemar 精确检验（配对正确性, 二项特例）
-  bootstrap   配对 bootstrap（任意指标的差值 CI: exact/abs_err/f1/mae/letter）
-  qwk         二次加权 Kappa + bootstrap CI
-  wilcoxon    配对 Wilcoxon signed-rank（正态近似, 含打结校正）
-  compare     一键对比两个 run（acc+Wilson+McNemar, 连续量自动 Wilcoxon/bootstrap）
-  osr         S1 遮挡对比（lesion vs random 的框级匹配丢失率, 两比例检验）
+Tests:
+  wilson      Wilson score CI (interval for a proportion)
+  binom       exact binomial test (one- or two-sided, vs a baseline or chance)
+  mcnemar     exact McNemar test (paired correctness, a binomial special case)
+  bootstrap   paired bootstrap (CI of the difference for any metric: exact/abs_err/f1/mae/letter)
+  qwk         quadratic weighted kappa + bootstrap CI
+  wilcoxon    paired Wilcoxon signed-rank (normal approximation with tie correction)
+  compare     compare two runs (acc + Wilson + McNemar; Wilcoxon / bootstrap for continuous metrics)
+  osr         S1 occlusion comparison (box-level match loss, lesion vs random, two-proportion test)
 
-用法示例:
+Examples:
   python stats_v3.py compare --run-a records/<column>/records/S0-main-base.jsonl \
                              --run-b records/<column>/records/S0-main-thinking.jsonl
   python stats_v3.py wilson --k 144 --n 200
@@ -39,7 +39,7 @@ OUT = paths.STATS
 Z95 = 1.959963984540054
 
 
-# ---------------------------------------------------------------- 基础分布
+# ---------------------------------------------------------------- basic distributions
 
 def binom_pmf(k: int, n: int, p: float) -> float:
     return math.comb(n, k) * p ** k * (1 - p) ** (n - k)
@@ -49,10 +49,10 @@ def binom_cdf(k: int, n: int, p: float) -> float:
     return sum(binom_pmf(i, n, p) for i in range(0, k + 1))
 
 
-# ---------------------------------------------------------------- 检验实现
+# ---------------------------------------------------------------- tests
 
 def wilson_ci(k: int, n: int, z: float = Z95) -> tuple:
-    """Wilson score 区间。返回 (lo, hi)。"""
+    """Wilson score interval. Returns (lo, hi)."""
     if n == 0:
         return (0.0, 1.0)
     phat = k / n
@@ -63,12 +63,12 @@ def wilson_ci(k: int, n: int, z: float = Z95) -> tuple:
 
 
 def binom_test(k: int, n: int, p0: float = 0.5, alternative: str = "greater") -> dict:
-    """精确二项检验。greater: 观察成功率 > p0。"""
+    """Exact binomial test. greater: observed success rate > p0."""
     if alternative == "greater":
         p = sum(binom_pmf(i, n, p0) for i in range(k, n + 1))
     elif alternative == "less":
         p = binom_cdf(k, n, p0)
-    else:  # two-sided: 按 Newcombe/Wilson 建议取 2*单侧并截 1
+    else:  # two-sided: 2 × one-sided, capped at 1, as recommended by Newcombe/Wilson
         tail = sum(binom_pmf(i, n, p0) for i in range(k, n + 1))
         p = min(1.0, 2 * min(tail, 1 - tail + binom_pmf(k, n, p0)))
     return {"k": k, "n": n, "p0": p0, "alternative": alternative,
@@ -76,7 +76,7 @@ def binom_test(k: int, n: int, p0: float = 0.5, alternative: str = "greater") ->
 
 
 def mcnemar_exact(b: int, c: int) -> dict:
-    """b=仅A对, c=仅B对 的不一致对数。精确二项(0.5)双侧。"""
+    """b = only A correct, c = only B correct (discordant pairs). Exact two-sided binomial (0.5)."""
     n = b + c
     if n == 0:
         return {"b": b, "c": c, "p_value": 1.0}
@@ -87,7 +87,7 @@ def mcnemar_exact(b: int, c: int) -> dict:
 
 def paired_bootstrap(vals_a: list, vals_b: list, n_boot: int = 10000, seed: int = 42,
                      agg=None) -> dict:
-    """配对 bootstrap：差值 agg(a)-agg(b) 的 95% CI（百分位法）。"""
+    """Paired bootstrap: 95% CI of agg(a)-agg(b) (percentile method)."""
     assert len(vals_a) == len(vals_b) and vals_a
     agg = agg or (lambda xs: sum(xs) / len(xs))
     rng = random.Random(seed)
@@ -141,14 +141,14 @@ def qwk_bootstrap(pairs: list, n_boot: int = 10000, seed: int = 42) -> dict:
 
 
 def wilcoxon_signed_rank(vals_a: list, vals_b: list) -> dict:
-    """配对 Wilcoxon signed-rank（正态近似, 含打结/零差校正）。检验中位差=0。"""
+    """Paired Wilcoxon signed-rank (normal approximation with tie / zero-difference correction). Tests median difference = 0."""
     d = [a - b for a, b in zip(vals_a, vals_b)]
     d = [x for x in d if x != 0]
     n = len(d)
     if n < 1:
         return {"n_nonzero": n, "p_value": 1.0}
     ranked = sorted((abs(x), i) for i, x in enumerate(d))
-    # 平均秩（处理并列 |d|）
+    # average ranks (for tied |d|)
     ranks = [0.0] * n
     i = 0
     while i < n:
@@ -170,7 +170,7 @@ def wilcoxon_signed_rank(vals_a: list, vals_b: list) -> dict:
 
 
 def two_proportion_test(k1: int, n1: int, k2: int, n2: int) -> dict:
-    """两比例 z 检验（双侧）。"""
+    """Two-proportion z test (two-sided)."""
     p1, p2 = k1 / n1, k2 / n2
     p = (k1 + k2) / (n1 + n2)
     se = math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2)) or 1e-12
@@ -180,7 +180,7 @@ def two_proportion_test(k1: int, n1: int, k2: int, n2: int) -> dict:
             "ci95_diff": [round(p1 - p2 - Z95 * se, 4), round(p1 - p2 + Z95 * se, 4)]}
 
 
-# ---------------------------------------------------------------- 记录读取与指标提取
+# ---------------------------------------------------------------- reading records and extracting metrics
 
 def load_jsonl(p: Path) -> list:
     out = []
@@ -193,7 +193,7 @@ def load_jsonl(p: Path) -> list:
 
 
 def per_item_metric(records: list, metric: str) -> dict:
-    """从记录抽取逐条指标，按 id（或 pair_id）返回 {id: float}。"""
+    """Extract a per-item metric from records; returns {id: float} keyed by id (or pair_id)."""
     out = {}
     for r in records:
         sc = r.get("score")
@@ -218,7 +218,7 @@ def per_item_metric(records: list, metric: str) -> dict:
             if v is None:
                 continue
         else:
-            raise SystemExit(f"未知指标: {metric}")
+            raise SystemExit(f"unknown metric: {metric}")
         out[key] = float(v)
     return out
 
@@ -229,7 +229,7 @@ def extract_pairs(a: dict, b: dict):
 
 
 def collapse_rate(records: list) -> dict:
-    """答案塌缩率（最高频答案占比），按任务分组。"""
+    """Answer collapse (share of the most frequent answer) per task."""
     by_task = {}
     for r in records:
         v = r.get("parsed_answer")
@@ -239,7 +239,7 @@ def collapse_rate(records: list) -> dict:
     return {t: round(Counter(vs).most_common(1)[0][1] / len(vs), 4) for t, vs in sorted(by_task.items())}
 
 
-# ---------------------------------------------------------------- 子命令
+# ---------------------------------------------------------------- subcommands
 
 def cmd_selftest() -> int:
     ok = True
@@ -252,20 +252,20 @@ def cmd_selftest() -> int:
 
     print("wilson_ci(144,200):")
     lo, hi = wilson_ci(144, 200)
-    check("lo", round(lo, 4), 0.6541, 5e-4)  # 手算复核: p̂=.72, z=1.96
+    check("lo", round(lo, 4), 0.6541, 5e-4)  # checked by hand: p̂=.72, z=1.96
     check("hi", round(hi, 4), 0.7776, 5e-4)
 
     print("binom_test(9,50,0.25):")
     r = binom_test(9, 50, 0.25, "greater")
     check("p", r["p_value"], round(sum(binom_pmf(i, 50, 0.25) for i in range(9, 51)), 6), 1e-9)
     r2 = binom_test(9, 50, 0.25, "less")
-    check("less 侧 ≈ 0.164 (v2 §1.1 的 T2 复算值)", round(r2["p_value"], 3), 0.164, 1e-3)
+    check("less side ≈ 0.164 (recomputed T2 value)", round(r2["p_value"], 3), 0.164, 1e-3)
 
-    print("binom_test(16,25,0.5) vs 6/25 (McNemar 一致性):")
+    print("binom_test(16,25,0.5) vs 6/25 (McNemar consistency):")
     check("m=binom(16,25,.5)", mcnemar_exact(16, 9)["p_value"],
           round(2 * min(binom_cdf(9, 25, 0.5), 1 - binom_cdf(15, 25, 0.5)), 6), 1e-9)
 
-    print("mcnemar_exact(10,2) 应显著:")
+    print("mcnemar_exact(10,2) should be significant:")
     r = mcnemar_exact(10, 2)
     print("  ", r)
     ok &= r["p_value"] < 0.05
@@ -275,21 +275,21 @@ def cmd_selftest() -> int:
     print("  ", r)
     check("z", r["z"], round((0.3 - 0.2) / math.sqrt(0.25 * 0.75 * 0.02), 4), 1e-3)
 
-    print("wilcoxon([6,3,1,-2,-4],[0]*5) 手算例:")
+    print("wilcoxon([6,3,1,-2,-4],[0]*5) hand-worked example:")
     r = wilcoxon_signed_rank([6, 3, 1, -2, -4], [0, 0, 0, 0, 0])
-    print("  ", r)  # |d|=1,2,3,4,6 → 秩 1..5; 正差 6,3,1 → 秩 5+3+1 = 9
+    print("  ", r)  # |d|=1,2,3,4,6 → ranks 1..5; positive differences 6,3,1 → ranks 5+3+1 = 9
     check("w_plus", r["w_plus"], 9.0)
 
-    print("qwk 完全一致=1, 完全反序=-1:")
-    check("一致", round(quadratic_weighted_kappa([(0, 0), (1, 1), (2, 2)]), 6), 1.0)
-    check("反序", round(quadratic_weighted_kappa([(0, 2), (1, 1), (2, 0)]), 6), -1.0)
+    print("qwk perfect agreement = 1, full reversal = -1:")
+    check("agreement", round(quadratic_weighted_kappa([(0, 0), (1, 1), (2, 2)]), 6), 1.0)
+    check("reversal", round(quadratic_weighted_kappa([(0, 2), (1, 1), (2, 0)]), 6), -1.0)
 
-    print("paired_bootstrap 平移 1.0 的 CI 不含 0:")
+    print("paired_bootstrap with a shift of 1.0 has a CI excluding 0:")
     r = paired_bootstrap([x + 1 for x in range(50)], list(range(50)))
     ok &= r["ci_excludes_zero"]
     print("  ", r)
 
-    print("\nselftest:", "全部通过 ✓" if ok else "存在失败 ✗")
+    print("\nselftest:", "all passed ✓" if ok else "failures ✗")
     return 0 if ok else 1
 
 
@@ -322,10 +322,10 @@ def cmd_compare(args):
 
 
 def cmd_osr(args):
-    """S1 遮挡: lesion vs random 的框级匹配丢失率。以 S0 已匹配框(IoU≥thr)为分析单位。"""
+    """S1 occlusion: box-level match loss, lesion vs random. The unit of analysis is a box matched in S0 (IoU≥thr)."""
     s0 = {r.get("pair_id") or r["id"]: r for r in load_jsonl(Path(args.s0))}
     thr = args.iou_thr
-    rows = {"lesion": [0, 0], "random": [0, 0]}  # [丢失, 存续]
+    rows = {"lesion": [0, 0], "random": [0, 0]}  # [lost, kept]
     for name, path in (("lesion", args.lesion), ("random", args.random)):
         if not path:
             continue
@@ -336,7 +336,7 @@ def cmd_osr(args):
             s0_ious = base["score"].get("matched_ious", [])
             s1_ious = r["score"].get("matched_ious", [])
             for v in s0_ious:
-                if v >= thr:  # S0 中以 ≥thr 匹配的框
+                if v >= thr:  # boxes matched at ≥thr in S0
                     rows[name][0 if v not in s1_ious else 1] += 1
     (l_lost, l_kept), (r_lost, r_kept) = rows["lesion"], rows["random"]
     out = {"iou_threshold": thr,
@@ -369,7 +369,7 @@ def main():
     p = sub.add_parser("compare")
     p.add_argument("--run-a", required=True); p.add_argument("--run-b", required=True)
     p.add_argument("--metric", default="exact", choices=["exact", "abs_err", "f1"])
-    p.add_argument("--task", default=None, help="只比较指定任务(如 T4)")
+    p.add_argument("--task", default=None, help="compare only this task (e.g. T4)")
 
     p = sub.add_parser("bootstrap")
     p.add_argument("--run-a", required=True); p.add_argument("--run-b", required=True)

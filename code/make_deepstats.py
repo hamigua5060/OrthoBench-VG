@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-深化统计（论文正文配套，Table 2 之外的组间/组内分析）：
+Further statistics for the paper (between- and within-model analyses beyond Table 2):
 
-  A. T1 两两配对 McNemar 精确检验矩阵（7×7）
-  B. T4 QWK 两两差值配对 bootstrap 矩阵（21 对 × 2000 次, CI 不含 0 记显著）
-  C. 答案塌缩率：每模型每任务最高频答案占比
-  D. 先验覆盖率 POR：
-     T5 计数 = P(预测≥23 且 GT≤20)   （解剖先验 24-26 区, GT 实际≤20 为绝对多数）
-     T6 骨龄 = P(预测∈GT均值±12月带 且 GT∉带)
-  E. T6 预测中位数/均值 vs GT 均值（先验锚定方向）
+  A. T1 pairwise exact McNemar matrix (7×7)
+  B. T4 QWK pairwise paired-bootstrap differences (21 pairs × 2,000 resamples; significant if the CI excludes 0)
+  C. Answer collapse: share of the most frequent answer per model and task
+  D. Prior override rate (POR):
+     T5 count = P(prediction ≥23 and GT ≤20)   (anatomical prior 24-26; most GT values are ≤20)
+     T6 bone age = P(prediction within GT mean ±12 months and GT outside that band)
+  E. T6 median / mean prediction vs GT mean (direction of prior anchoring)
 
-输出: derived/stats/deep_stats.json + deep_stats.md
-数据: records/{model}/records/OrthoBench-VG-lite-base.jsonl（七列, 非思考, 解析器 v3.2）
+Output: derived/stats/deep_stats.json + deep_stats.md
+Data: records/{model}/records/OrthoBench-VG-lite-base.jsonl (seven columns, non-thinking, parser v3.2)
 """
 import json
 import random
@@ -69,7 +69,7 @@ def main():
     data = {m: by_task(load(m)) for m in MODELS}
     res = {"models": MODELS}
 
-    # ---------- A. T1 两两 McNemar ----------
+    # ---------- A. T1 pairwise McNemar ----------
     t1 = {m: data[m].get("T1", {}) for m in MODELS}
     t1_exact = {m: {i: r["score"]["exact"] for i, r in t1[m].items()} for m in MODELS}
     mat = {}
@@ -83,7 +83,7 @@ def main():
             mat[f"{a}|{b}"] = {"p": t["p_value"], "b_only_a": t["b_only_a_correct"], "c_only_b": t["c_only_b_correct"]}
     res["T1_pairwise_mcnemar"] = mat
 
-    # ---------- B. T4 QWK 两两配对 bootstrap ----------
+    # ---------- B. T4 QWK pairwise paired bootstrap ----------
     t4 = {m: [(int(r["gt_answer"]), r["parsed_answer"]) for r in data[m].get("T4", {}).values()
               if isinstance(r.get("parsed_answer"), int)] for m in MODELS}
     t4_by_id = {m: {i: (int(r["gt_answer"]), r["parsed_answer"]) for i, r in data[m].get("T4", {}).items()
@@ -112,7 +112,7 @@ def main():
     res["T4_qwk_point"] = qwk_point
     res["T4_qwk_pairwise"] = qmat
 
-    # ---------- C. 塌缩率 ----------
+    # ---------- C. collapse ----------
     collapse = {}
     for m in MODELS:
         recs = load(m)
@@ -152,26 +152,26 @@ def main():
         }
     res["POR"] = por
 
-    # ---------- 输出 ----------
+    # ---------- output ----------
     out_dir = paths.STATS
     out_dir.mkdir(exist_ok=True)
     (out_dir / "deep_stats.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # Markdown 摘要
-    L = ["# 深化统计（Table 2 配套）", ""]
-    L.append("## A. T1 两两 McNemar（p 值; <0.05 为显著差异）")
+    # Markdown summary
+    L = ["# Further statistics (companion to Table 2)", ""]
+    L.append("## A. T1 pairwise McNemar (p value; <0.05 = significant difference)")
     L.append("")
-    L.append("| 对比 | p | 仅A对/仅B对 |")
+    L.append("| Pair | p | only A correct / only B correct |")
     L.append("|---|---|---|")
     sig = [(k, v) for k, v in mat.items() if v["p"] < 0.05]
     for k, v in sorted(mat.items(), key=lambda kv: kv[1]["p"])[:8]:
         a, b = k.split("|")
         L.append(f"| {a} vs {b} | {v['p']:.4g} | {v['b_only_a']}/{v['c_only_b']} |")
-    L.append(f"\n显著对（p<0.05）共 {len(sig)}/21。")
+    L.append(f"\nSignificant pairs (p<0.05): {len(sig)}/21.")
     L.append("")
-    L.append("## B. T4 QWK 两两差值（bootstrap2000, 显著=CI不含0）")
+    L.append("## B. T4 QWK pairwise differences (bootstrap 2,000; significant = CI excludes 0)")
     L.append("")
-    L.append("| 对比 | QWK差 | CI95 | 显著 |")
+    L.append("| Pair | QWK difference | CI95 | Significant |")
     L.append("|---|---|---|---|")
     nsig = 0
     for k, v in sorted(qmat.items(), key=lambda kv: -abs(kv[1]["diff"])):
@@ -179,9 +179,9 @@ def main():
         if v["significant"]:
             nsig += 1
         L.append(f"| {a} vs {b} | {v['diff']:+.3f} | [{v['ci95'][0]:.3f},{v['ci95'][1]:.3f}] | {'✓' if v['significant'] else ''} |")
-    L.append(f"\n显著对 {nsig}/21。")
+    L.append(f"\nSignificant pairs: {nsig}/21.")
     L.append("")
-    L.append("## C. 塌缩率（最高频答案占比）")
+    L.append("## C. Collapse (share of the most frequent answer)")
     L.append("")
     L.append("| Model | T1 | T3 | T4 | T5 | T6 |")
     L.append("|---|---|---|---|---|---|")
@@ -193,9 +193,9 @@ def main():
             cells.append(f"{d['top']}({d['share']:.0%})" if d else "-")
         L.append(f"| {m} | " + " | ".join(cells) + " |")
     L.append("")
-    L.append("## D/E. 先验覆盖率 POR 与 T6 锚定")
+    L.append("## D/E. Prior override rate (POR) and T6 anchoring")
     L.append("")
-    L.append("| Model | T5先验率(测≥23) | T6先验率(测落均值带) | T6预测中位 | GT均值 |")
+    L.append("| Model | T5 POR (pred ≥23) | T6 POR (pred in mean band) | T6 median prediction | GT mean |")
     L.append("|---|---|---|---|---|")
     for m in MODELS:
         d = por[m]
@@ -206,4 +206,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import sys
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     main()

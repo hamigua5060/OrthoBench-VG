@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""技能进化的公共统计口径（预设协议 §4 的综合指数 z）。
+"""Shared statistics for skill evolution (the composite index z of the pre-specified protocol).
 
-被 noise_floor.py（噪声下限）与 evolve.py（accept 判定）共用，保证两处算法一致。
+Used by noise_floor.py (noise floor) and evolve.py (accept decision), so both use the same computation.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def load_run(path: Path) -> dict[str, dict]:
 
 
 def per_item_delta(a: dict, b: dict) -> float | None:
-    """同一题两次运行的分数差（b − a），方向统一为"越大越好"。"""
+    """Score difference between two runs of the same item (b − a), oriented so that larger is better."""
     pa, pb = a.get("score"), b.get("score")
     if not isinstance(pa, dict) or not isinstance(pb, dict):
         return None
@@ -68,9 +68,9 @@ def composite_distribution(
     n_boot: int = 2000,
     seed: int = 20261104,
 ) -> list[float]:
-    """把逐条差值重采到 target_n 规模，返回综合指数 z 的 bootstrap 分布。
+    """Resample the per-item differences to size target_n and return the bootstrap distribution of the composite index z.
 
-    z = 六任务 (Δ_t / SD_t) 的等权均值；SD_t 取该次重采样的配对 SD。
+    z = the equally weighted mean of (Δ_t / SD_t) over the six tasks; SD_t is the paired SD of that resample.
     """
     rng = random.Random(seed)
     tasks = [t for t in TASKS if by_task.get(t)]
@@ -88,8 +88,8 @@ def composite_distribution(
             if sd > 1e-12:
                 vals.append(mean / sd)
             else:
-                # 该任务在重采样里零方差（逐条差值完全相同）：除以 0 无定义，
-                # 保守地不计入综合指数，避免 1e-9 兜底把 z 放大到 1e8 量级
+                # zero variance for this task in the resample (all differences equal): division by 0 is undefined,
+                # so the task is left out of the composite; a 1e-9 fallback would inflate z to around 1e8
                 vals.append(0.0)
         out.append(sum(vals) / len(vals))
     out.sort()

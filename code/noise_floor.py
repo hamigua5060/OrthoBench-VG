@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""噪声下限校准（预设协议 §4.5 / 修订 A1）。
+"""Noise-floor calibration (pre-specified protocol, amendment A1).
 
-同一技能、同一模型跑两遍（K=2），用两次运行的逐条差异估出"什么都没改时会有多大波动"，
-再换算到 accept 所用评估集规模（val=915），得到噪声下限。
+Runs the same skill on the same model twice (K=2) and uses the per-item differences to estimate how much the score moves when nothing changes,
+scaled to the size of the evaluation set used for accept decisions (val=915). The result is the noise floor.
 
   python noise_floor.py sample  --n-per-task 50
   python noise_floor.py analyze --run-a <k1.jsonl> --run-b <k2.jsonl> --target-n 915
@@ -52,7 +52,7 @@ def cmd_sample(args) -> None:
         for r in out:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     counts = {t: sum(1 for r in out if r["Task"] == t) for t in st.TASKS}
-    print(f"写出 {path}  n={len(out)}  {counts}")
+    print(f"wrote {path}  n={len(out)}  {counts}")
 
 
 def cmd_analyze(args) -> None:
@@ -60,9 +60,9 @@ def cmd_analyze(args) -> None:
     b = st.load_run(Path(args.run_b))
     by_task = st.task_deltas(a, b)
     if not by_task:
-        raise SystemExit("两次运行没有可配对的条目")
+        raise SystemExit("the two runs have no items to pair")
 
-    print(f"共同条目 {len(set(a) & set(b))}")
+    print(f"shared items {len(set(a) & set(b))}")
     for t in st.TASKS:
         v = by_task.get(t)
         if not v:
@@ -70,15 +70,15 @@ def cmd_analyze(args) -> None:
         mean = sum(v) / len(v)
         sd = (sum((x - mean) ** 2 for x in v) / max(len(v) - 1, 1)) ** 0.5
         print(
-            f"  {t}: n={len(v):4d} 平均差={mean:+.4f} 单条SD={sd:.4f} "
-            f"翻转率={sum(1 for x in v if x != 0) / len(v):.3f}"
+            f"  {t}: n={len(v):4d} mean diff={mean:+.4f} per-item SD={sd:.4f} "
+            f"flip rate={sum(1 for x in v if x != 0) / len(v):.3f}"
         )
 
     s = st.summarize(by_task, args.target_n)
     floor = abs(s["z_p95"])
-    print(f"\n目标 n={args.target_n} 下的综合指数 z（两次相同运行的差异）：")
-    print(f"  5% 分位 {s['z_p05']:+.4f} | 95% 分位 {s['z_p95']:+.4f}")
-    print(f"  **噪声下限 = {floor:.4f}**")
+    print(f"\ncomposite index z at target n={args.target_n} (difference between two identical runs):")
+    print(f"  5th percentile {s['z_p05']:+.4f} | 95th percentile {s['z_p95']:+.4f}")
+    print(f"  **noise floor = {floor:.4f}**")
 
     out = {
         "n_pairs": s["n_items"],

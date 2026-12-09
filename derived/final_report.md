@@ -1,72 +1,79 @@
-# OrthoBench-VG 最终确认报告
+# OrthoBench-VG confirmed release: homogeneity-audit report
 
-日期：2026-09-15（同日第二轮：追加患者级独立性规则）
-输入：`OrthoBench-VG-unified-v2/annotations.jsonl`（9,500 条）
-输出：本目录 `OrthoBench-VG-final`（8,497 条，8,083 张唯一图像，245 MB）
-构建脚本：`../build_final_confirmed.py`（确定性规则，无随机抽样，可重复执行）
+Date: 2026-09-15 (second pass on the same day added the patient-level independence rules)
+Input: `OrthoBench-VG-unified-v2/annotations.jsonl` (9,500 items)
+Output: `OrthoBench-VG-final` (8,497 items, 8,083 unique images, 245 MB)
+Build script: `code/build_final_confirmed.py` (deterministic rules, no random sampling, repeatable)
 
-## 一、结论
+## 1. Conclusion
 
-对 T1–T6 全部 9,500 条记录做了逐任务的图像级（MD5）、患者级、检查级同质化审查，
-确认五类冗余并剔除 1,003 条（-10.6%），图像文件从 9,500 减至 8,083（-1,417）：
+All 9,500 records of T1–T6 were audited per task for homogeneity at the image level (MD5),
+the patient level and the study level. Five kinds of redundancy were confirmed and 1,003 items
+were removed (-10.6%); image files fell from 9,500 to 8,083 (-1,417):
 
-| 任务 | 数据源 | 剔除前 | 剔除后 | 剔除 | 依据 |
+| Task | Source | Before | After | Removed | Reason |
 |---|---|---|---|---|---|
-| T1 异常检测 | MURA | 2,000 | 1,814 | 186 | 127 条：120 个检查含 2–3 张共享同一标签的投照位，每检查留 1 张；59 条：55 位患者多次检查，每患者留 1 个（优先保留稀有标签） |
-| T2 骨折定位 | GRAZPEDWRI-DX | 2,000 | 2,000 | 0 | 图像零重复、患者零交叉（与 T3 亦无患者交叉），确认保留 |
-| T3 骨折分型 | GRAZPEDWRI-DX | 1,500 | 1,500 | 0 | 同上 |
-| T4 退变分级 | OAI-KL | 1,500 | 1,452 | 48 | 48 位患者双膝样本，每患者留 1 膝（优先保留稀有 KL 级别） |
-| T4 压缩骨折分级 | VerSe-Genant | 500 | 257 | 243 | 500 条仅 159 张唯一图像；每图保留 ≤3 条（阳性优先至多 2 条 + 1 条阴性） |
-| T5 椎体计数 | VerSe | 1,000 | 474 | 526 | 1,000 条仅 158 张唯一图像（842 条为完全重复图上的衍生问题）；每图保留 3 条 |
-| T6 骨龄估计 | RSNA | 1,000 | 1,000 | 0 | 患者唯一、性别均衡（男 523 / 女 477），确认保留 |
-| **合计** | | **9,500** | **8,497** | **1,003** | |
+| T1 abnormality detection | MURA | 2,000 | 1,814 | 186 | 127 items: 120 studies had 2–3 views sharing one label, 1 view kept per study; 59 items: 55 patients had several studies, 1 study kept per patient (rarer label preferred) |
+| T2 fracture localisation | GRAZPEDWRI-DX | 2,000 | 2,000 | 0 | no duplicate images, no patient overlap (also none with T3); all kept |
+| T3 fracture classification | GRAZPEDWRI-DX | 1,500 | 1,500 | 0 | as above |
+| T4 degeneration grading | OAI-KL | 1,500 | 1,452 | 48 | 48 patients with both knees, 1 knee kept per patient (rarer KL grade preferred) |
+| T4 compression-fracture grading | VerSe-Genant | 500 | 257 | 243 | 500 items on only 159 unique images; ≤3 kept per image (at most 2 positives + 1 negative) |
+| T5 vertebra counting | VerSe | 1,000 | 474 | 526 | 1,000 items on only 158 unique images (842 are further questions on identical images); 3 kept per image |
+| T6 bone-age estimation | RSNA | 1,000 | 1,000 | 0 | unique patients, balanced sex (523 male / 477 female); all kept |
+| **Total** | | **9,500** | **8,497** | **1,003** | |
 
-## 二、同质化证据
+## 2. Evidence of homogeneity
 
-1. **T5（最严重）**：1,000 条问答实际只引用 158 张唯一图像（MD5 字节级判定），
-   同一张图最多被问 14 个问题（visible 计数、highest/lowest 边界、ordinal_N 序数）。
-   各问答自洽（同一图的计数/边界/序数可互相推导验证），但序数问题间高度相关，
-   属同一图像的衍生提问，边际信息极低。
-2. **T4-VerSe-Genant**：500 条问答仅 159 张唯一图像（每受试者 1 张），
-   单图最多被问 10 个不同椎体的 Genant 分级。
-3. **T1-MURA**：检查级——120 个检查含 2–3 张投照位共享同一标签；
-   患者级——55 位患者有多次检查（其中 30 位两次标签不同）。
-   按患者独立性每患者仅留 1 个检查，剔除后 normal/abnormal = 934/880，仍均衡。
-4. **T4-OAI**：48 位患者双膝样本（19 位双膝同级）。左右膝为不同解剖部位、
-   标签独立采集，第一轮曾保留；第二轮按患者级独立性原则每患者留 1 膝。
-5. **T2/T3/T6**：MD5 零重复；GRAZ 两任务患者零交叉；
-   感知哈希（dHash）发现的跨任务"重复"经像素级 MSE 复核均为哈希碰撞，非真实重复。
+1. **T5 (most severe)**: the 1,000 questions use only 158 unique images (byte-level MD5),
+   and one image carries up to 14 questions (visible count, highest/lowest boundary, ordinal_N).
+   The answers are consistent with each other (count, boundary and ordinal of one image can be
+   derived from one another), but the ordinal questions are highly correlated: they are derived
+   questions on one image and add little information.
+2. **T4-VerSe-Genant**: 500 questions on only 159 unique images (1 image per subject);
+   one image carries Genant grades for up to 10 different vertebrae.
+3. **T1-MURA**: at the study level, 120 studies have 2–3 views sharing one label;
+   at the patient level, 55 patients have several studies (30 of them with different labels).
+   Keeping 1 study per patient for independence leaves normal/abnormal = 934/880, still balanced.
+4. **T4-OAI**: 48 patients contribute both knees (19 with the same grade on both). Left and right
+   knees are different anatomical sites with separately collected labels and were kept in the first
+   pass; the second pass keeps 1 knee per patient for patient-level independence.
+5. **T2/T3/T6**: no MD5 duplicates; no patient overlap between the two GRAZ tasks;
+   the cross-task "duplicates" flagged by a perceptual hash (dHash) were all hash collisions
+   on pixel-level MSE review, not real duplicates.
 
-## 三、保留规则（确定性，无随机性）
+## 3. Retention rules (deterministic, no randomness)
 
-- **T1**：每个检查保留文件名编号最小的 1 张（image1 优先）；每位患者保留 1 个检查，
-  多检查时优先保留全局更稀有的标签。
-- **T4-OAI**：每位患者保留 1 膝，双膝时优先保留全局更稀有的 KL 级别。
-- **T5**：每张唯一图像保留 3 条 —— 1 条 visible 计数 + 1 条边界定位
-  （highest/lowest 按图序全局交替以平衡答案分布）+ 1 条 ordinal
-  （取该图可用序号的中位数）。保留后 anchored 316 / visible 158，
-  anchored 答案覆盖 24 个椎体水平，visible 答案覆盖 4–20 的完整范围。
-- **T4-Genant**：每图保留 ≤3 条，阳性（分级 > 0）优先（每图至多 2 条，按分级降序），
-  另补 1 条阴性；无阳性图仅保留 1 条阴性。保留后分级分布 0:138 / 1:18 / 2:43 / 3:58
-  （阳性占比 46%，高于原先 35%，更利于考区分级能力）。
-- **图像文件合并**：同一任务内字节级相同的图像统一引用组首文件，
-  图像文件数与逻辑唯一图像数严格一致（8,083）。
+- **T1**: keep the view with the lowest file number in each study (image1 first); keep 1 study per
+  patient, preferring the label that is rarer overall when a patient has several studies.
+- **T4-OAI**: keep 1 knee per patient, preferring the KL grade that is rarer overall.
+- **T5**: keep 3 items per unique image: 1 visible count + 1 boundary question
+  (highest/lowest alternating globally in image order to balance the answers) + 1 ordinal
+  (the median available position). This leaves anchored 316 / visible 158;
+  the anchored answers cover 24 vertebral levels and the visible answers the full range 4–20.
+- **T4-Genant**: keep ≤3 items per image, positives (grade > 0) first (at most 2 per image, highest
+  grade first), plus 1 negative; images without positives keep 1 negative. The resulting grade
+  distribution is 0:138 / 1:18 / 2:43 / 3:58 (46% positive, up from 35%, which better tests grading).
+- **Image files**: byte-identical images within a task point to the first file of their group,
+  so the number of image files equals the number of unique images (8,083).
 
-## 四、校验结果（构建后独立复核）
+## 4. Checks (independent review after the build)
 
-- 8,497 条记录字段完整、图像文件全部存在、Image 路径均位于 `images/T*/` 下：0 错误。
-- 任务内 MD5 唯一图像：T1 1,814 / T2 2,000 / T3 1,500 / T4 1,611 / T5 158 / T6 1,000。
-- 患者级独立：T1 1,814 位患者 1:1 对应记录；T4-OAI 1,452 位患者 1:1 对应。
-- 磁盘：`images/` 共 8,083 个 JPEG、245 MB（原 9,500 个、299 MB）。
-- 剔除明细：`removed_records.jsonl`（1,003 条，含 ID/任务/来源/原因码）。
-- 汇总统计：`dedup_summary.json`。
+- All 8,497 records have complete fields, every image file exists, and every Image path lies under
+  `images/T*/`: 0 errors.
+- Unique images (MD5) per task: T1 1,814 / T2 2,000 / T3 1,500 / T4 1,611 / T5 158 / T6 1,000.
+- Patient-level independence: T1 1,814 patients, one record each; T4-OAI 1,452 patients, one record each.
+- Disk: `images/` holds 8,083 JPEGs, 245 MB (previously 9,500 files, 299 MB).
+- Removals: `removed_records.jsonl` (1,003 items with ID / task / source / reason code).
+- Summary statistics: `dedup_summary.json`.
 
-## 五、残留事项（已知、未处理）
+## 5. Known remaining points (not changed)
 
-1. **T5 与 T4-Genant 共用 103 张字节相同的 VerSe 切片**（不同任务、不同问题）。
-   多任务基准中同一影像服务不同任务属正常设计，未做跨任务去重。
-2. **T3 的 PCCF 分型答案天然长尾**（91 个唯一答案，前 12 组合占 ~43%），
-   属临床真实分布而非采样冗余，保留全量。
-3. **进一步缩减只能靠有损分层抽样**（如 T3 每码上限、各任务按答案分层采样），
-   会以降低每类样本数为代价，未包含在本确认版中。
-4. v1/v2 目录未改动；如需进一步释放磁盘，可在确认 final 版无误后归档 v1/v2。
+1. **T5 and T4-Genant share 103 byte-identical VerSe slices** (different tasks, different questions).
+   Using one image for several tasks is normal in a multi-task benchmark, so no cross-task
+   de-duplication was done.
+2. **The T3 PCCF answers have a natural long tail** (91 distinct answers, the top 12 combinations
+   cover ~43%). This is the clinical distribution, not sampling redundancy, so all items are kept.
+3. **Further reduction is only possible by lossy stratified sampling** (e.g. a cap per T3 code,
+   sampling stratified by answer), at the cost of fewer samples per class; this is not part of the
+   confirmed release.
+4. The v1/v2 directories were not modified.

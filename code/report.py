@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把进化/迁移/诊断的结果汇总成论文用表（预设协议 §8–§9）。
+"""Collect the evolution / transfer / diagnosis results into the tables used in the paper (pre-specified protocol).
 
-python report.py            # 有哪份读哪份，缺的标「未产出」
+python report.py            # reads whatever exists and marks missing parts as "not produced"
 python report.py --out derived/stats/tables.md
 """
 
@@ -27,11 +27,11 @@ def jload(p: Path) -> dict | None:
 
 
 def table_evolution(state: dict | None) -> list[str]:
-    lines = ["## 表 A｜进化归档", ""]
+    lines = ["## Table A | Evolution archive", ""]
     if not state:
-        return lines + ["（未产出：`evolve_state/state.json` 不存在）", ""]
+        return lines + ["(not produced: `evolve_state/state.json` does not exist)", ""]
     lines += [
-        "| 候选 | 代 | parent | 变异 | z | accepted |",
+        "| Candidate | Generation | parent | Mutation | z | accepted |",
         "|---|---|---|---|---|---|",
     ]
     for c in state.get("candidates", []):
@@ -39,38 +39,38 @@ def table_evolution(state: dict | None) -> list[str]:
         z = r.get("z_median")
         lines.append(
             f"| {c['id']} | {c.get('gen')} | {c.get('parent') or '—'} | "
-            f"{c.get('mutation', '')[:48]} | {z:+.4f} | {'是' if c.get('accepted') else '否'} |"
+            f"{c.get('mutation', '')[:48]} | {z:+.4f} | {'yes' if c.get('accepted') else 'no'} |"
             if isinstance(z, (int, float))
             else f"| {c['id']} | {c.get('gen')} | {c.get('parent') or '—'} | {c.get('mutation', '')[:48]} | — | — |"
         )
     acc = state.get("accepted", [])
-    lines += ["", f"accepted：{len(acc)} 个；best = `{state.get('best')}`", ""]
+    lines += ["", f"accepted: {len(acc)}; best = `{state.get('best')}`", ""]
     return lines
 
 
 def table_transfer(t: dict | None) -> list[str]:
-    lines = ["## 表 B｜迁移矩阵", ""]
+    lines = ["## Table B | Transfer matrix", ""]
     if not t or not t.get("rows"):
-        return lines + ["（未产出：`derived/stats/transfer_matrix.json` 不存在）", ""]
+        return lines + ["(not produced: `derived/stats/transfer_matrix.json` does not exist)", ""]
     lines += [
-        "| 模型 | 角色 | n | Δz | p05 | retention | 负迁移 |",
+        "| Model | Role | n | Δz | p05 | retention | Negative transfer |",
         "|---|---|---|---|---|---|---|",
     ]
     for r in t["rows"]:
         ret = r.get("retention")
         lines.append(
             f"| {r['model']} | {r['role']} | {r['n']} | {r['z']:+.4f} | {r['z_p05']:+.4f} | "
-            f"{ret if ret is not None else '—'} | {'是' if r.get('negative_transfer') else '否'} |"
+            f"{ret if ret is not None else '—'} | {'yes' if r.get('negative_transfer') else 'no'} |"
         )
     lines.append("")
     return lines
 
 
 def table_mechanism(d: dict | None) -> list[str]:
-    lines = ["## 表 C｜机制诊断（H3）", ""]
+    lines = ["## Table C | Mechanism diagnosis (H3)", ""]
     if not d:
-        return lines + ["（未产出：`derived/stats/diagnosis.json` 不存在）", ""]
-    lines += ["| 模型 | 臂 | n | Δz | p05 |", "|---|---|---|---|---|"]
+        return lines + ["(not produced: `derived/stats/diagnosis.json` does not exist)", ""]
+    lines += ["| Model | Arm | n | Δz | p05 |", "|---|---|---|---|---|"]
     for model, arms in d.get("arms", {}).items():
         for arm, r in arms.items():
             if arm.startswith("_") or not isinstance(r, dict):
@@ -78,7 +78,7 @@ def table_mechanism(d: dict | None) -> list[str]:
             lines.append(
                 f"| {model} | {arm} | {r.get('n_items')} | {r.get('z_median'):+.4f} | {r.get('z_p05'):+.4f} |"
             )
-    lines += ["", "| 模型 | Δintact | ΔS2 | 遮挡落差 | 判决 |", "|---|---|---|---|---|"]
+    lines += ["", "| Model | Δintact | ΔS2 | Occlusion drop | Verdict |", "|---|---|---|---|---|"]
     for model, arms in d.get("arms", {}).items():
         it = arms.get("_intact") or {}
         s2 = arms.get("S2") or {}
@@ -91,7 +91,7 @@ def table_mechanism(d: dict | None) -> list[str]:
 
 
 def branch(state: dict | None, t: dict | None, d: dict | None) -> str:
-    """预设协议 §9 的四分支判定。"""
+    """The four-branch decision of the pre-specified protocol."""
 
     def zof(rows, role):
         for r in rows or []:
@@ -100,29 +100,29 @@ def branch(state: dict | None, t: dict | None, d: dict | None) -> str:
         return None
 
     if not t or not t.get("rows"):
-        return "未定：迁移尚未运行"
+        return "undecided: transfer not run yet"
     dz = zof(t["rows"], "source")
     if dz is None or dz <= 0.21:
-        return "分支 1（进化无效）：源模型未超过 accept 门槛 → 主结论写「开放式技能进化不优于教科书基线」"
+        return "Branch 1 (evolution ineffective): the source model did not pass the accept threshold → main conclusion: open-ended skill evolution is not better than the textbook baseline"
     rets = [
         r["retention"]
         for r in t["rows"]
         if r.get("role") != "source" and r.get("retention") is not None
     ]
     if rets and sorted(rets)[len(rets) // 2] < 0.2:
-        return "分支 2（迁移失败）：retention 中位数 < 0.2 → 主结论写「必须逐部署点重进化」"
+        return "Branch 2 (transfer failed): median retention < 0.2 → main conclusion: skills must be re-evolved for each deployment"
     verdicts = [a.get("_verdict", "") for a in (d or {}).get("arms", {}).values()]
-    if any(v.startswith("先验捷径") for v in verdicts):
-        return "分支 3（先验捷径）：ΔS2/Δintact ≥ 0.5 → 主结论写「进化找到的是捷径，不是视觉能力」"
+    if any(v.startswith("prior shortcut") for v in verdicts):
+        return "Branch 3 (prior shortcut): ΔS2/Δintact ≥ 0.5 → main conclusion: evolution finds a shortcut, not visual ability"
     if verdicts:
-        return "分支 4（完整正向）：增益在 S2 地板之外成立 → 主结论写「共享失败模式可被一次性修复」"
-    return "未定：机制诊断尚未运行"
+        return "Branch 4 (fully positive): the gain holds beyond the S2 floor → main conclusion: a shared failure mode can be fixed once"
+    return "undecided: mechanism diagnosis not run yet"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--state", type=Path, default=paths.DGM / "evolve_state" / "state.json")
-    ap.add_argument("--label", default=None, help="臂名（如 arm1 / arm2），写进标题")
+    ap.add_argument("--label", default=None, help="arm name (e.g. arm1 / arm2), used in the title")
     ap.add_argument("--out", type=Path, default=STATS / "tables.md")
     args = ap.parse_args()
 
@@ -132,14 +132,14 @@ def main() -> None:
     noise = jload(STATS / "noise_floor.json") or {}
 
     label = args.label or args.state.parent.name
-    lines = [f"# DGM 技能进化 · 结果汇总（{label}）", ""]
+    lines = [f"# DGM skill evolution: results ({label})", ""]
     if noise:
         lines += [
-            f"- 噪声下限：**{noise.get('noise_floor'):.4f}**（accept 门槛 "
-            f"{2 * noise.get('noise_floor', 0):.4f}）",
+            f"- Noise floor: **{noise.get('noise_floor'):.4f}** (accept threshold "
+            f"{2 * noise.get('noise_floor', 0):.4f})",
             "",
         ]
-    lines += [f"**分支判定：** {branch(state, transfer, diag)}", ""]
+    lines += [f"**Branch decision:** {branch(state, transfer, diag)}", ""]
     lines += table_evolution(state)
     lines += table_transfer(transfer)
     lines += table_mechanism(diag)

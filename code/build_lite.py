@@ -1,17 +1,17 @@
 # -*- coding: utf-8 -*-
-"""OrthoBench-VG-lite 中度分层抽样构建脚本。
+"""Build OrthoBench-VG-lite by moderate stratified sampling.
 
-从最终确认版 OrthoBench-VG-final（8,497 条）确定性抽样，目标约 4,600 条：
+Deterministic sample of OrthoBench-VG-final (8,497 items), target about 4,600 items:
 
-- T1 900：按 (标签 × 部位) 14 层比例抽样，保持自然患病率分布。
-- T2 900：按 (骨折框数 × 侧别 × 性别) 比例抽样；不足 50 条的稀有层全保留。
-- T3 750：按 91 个 PCCF 分型码比例抽样，所有分型码全部保留，仅压缩高频码。
-- T4-OAI 750：KL 0–4 五层均衡（各 150 条）。
-- T4-Genant 257 / T5 474：已经去重，全保留。
-- T6 600：按 (性别 × 年龄段) 8 层均衡，稀有层全保留并再分配余量。
+- T1 900: proportional over 14 (label × body part) strata, keeping the natural prevalence.
+- T2 900: proportional over (number of fracture boxes × side × sex); rare strata with <50 items are kept whole.
+- T3 750: proportional over the 91 PCCF codes; every code is kept, only frequent codes are reduced.
+- T4-OAI 750: balanced over KL 0-4 (150 each).
+- T4-Genant 257 / T5 474: already de-duplicated, kept whole.
+- T6 600: balanced over 8 (sex × age band) strata; rare strata are kept whole and the remainder is redistributed.
 
-层内采用确定性系统抽样（按 ID 排序后等距抽取），无随机数，可重复。
-2026-09-30 起改为自包含：生成的 lite 直接引用本目录 images/（若重建, 会从归档的 final 复制图像）。
+Within a stratum, deterministic systematic sampling (sort by ID, take evenly spaced items); no random numbers, so it is repeatable.
+Since 2026-09-30 the output is self-contained: lite references its own images/ (copied from the final set when rebuilt).
 """
 
 import argparse
@@ -27,7 +27,7 @@ OUT = BUILD / "OrthoBench-VG-lite"
 
 
 def allocate_proportional(counts: dict, target: int) -> dict:
-    """比例分配 target 到各层；稀有层（<=50 条）全保留，余量按小数部分大者优先补齐。"""
+    """Allocate target proportionally; rare strata (<=50 items) are kept whole, the remainder goes to the largest fractional parts first."""
     total = sum(counts.values())
     keep_all = {k: c for k, c in counts.items() if c <= 50}
     fixed = sum(keep_all.values())
@@ -40,7 +40,7 @@ def allocate_proportional(counts: dict, target: int) -> dict:
         exact = rest_target * c / rest_total
         alloc[k] = min(c, int(exact))
         frac[k] = exact - int(exact)
-    # 余量补齐：小数部分大者优先，同值按层名排序
+    # remainder: largest fractional part first, ties broken by stratum name
     left = target - sum(alloc.values())
     for k in sorted(frac, key=lambda k: (-frac[k], str(k))):
         if left <= 0:
@@ -52,12 +52,12 @@ def allocate_proportional(counts: dict, target: int) -> dict:
 
 
 def allocate_equal(counts: dict, target: int) -> dict:
-    """均衡分配 target 到各层；不足的层全保留，余量按层内余量充足者优先补齐。"""
+    """Allocate target evenly; small strata are kept whole, the remainder goes to strata with spare items."""
     keys = sorted(counts, key=lambda k: str(k))
     per = target // len(keys)
     alloc = {k: min(per, counts[k]) for k in keys}
     left = target - sum(alloc.values())
-    # 轮流给有余量的层 +1
+    # give +1 in turn to strata with spare items
     progressed = True
     while left > 0 and progressed:
         progressed = False
@@ -72,7 +72,7 @@ def allocate_equal(counts: dict, target: int) -> dict:
 
 
 def systematic_pick(records: list, n: int) -> list:
-    """按 ID 排序后等距抽取 n 条（确定性系统抽样）。"""
+    """Sort by ID and take n evenly spaced items (deterministic systematic sampling)."""
     rs = sorted(records, key=lambda r: r["ID"])
     if n >= len(rs):
         return rs
@@ -128,7 +128,7 @@ def main():
     with (OUT / "annotations.jsonl").open("w", encoding="utf-8", newline="\n") as f:
         for r in keep:
             r = dict(r)
-            pass  # 自包含模式: 保留本地 images/ 路径
+            pass  # self-contained mode: keep the local images/ path
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
 
     summary = {

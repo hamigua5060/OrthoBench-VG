@@ -1,7 +1,7 @@
-# Table 2 主榜（统计检验版）
+# Table 2 main leaderboard (with statistical tests)
 
-OrthoBench-VG-lite 全量 4,631 条 × 7 模型，非思考模式，解析器 v3.2。
-括号内为 95% CI（Wilson 或 bootstrap 5000 次）。**粗体** = 列内最优。
+Full OrthoBench-VG-lite set, 4,631 items × 7 models, non-thinking mode, parser v3.2.
+95% CIs in brackets (Wilson or 5,000 bootstrap resamples). **Bold** = best in the column.
 
 | Model | T1 Acc | Sens/Spec | T2 mF1@.5 | T3 Set-F1 | T4 Acc | T4 QWK | T5 Cnt | T5 Lvl | T6 MAE(mo) | Unparsed |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -13,15 +13,15 @@ OrthoBench-VG-lite 全量 4,631 条 × 7 模型，非思考模式，解析器 v3
 | DeepSeek-V4.1-Flash | 61.4 [58.2,64.6] | 78%/45% | 0.025 [0.016, 0.035] | 0.221 [0.200, 0.243] | 22.9 | 0.263 [0.222, 0.307] | 8.9 | 31.6 | 42.3 | 0 |
 | Ling-3.0-Flash-VL | **70.0 [66.9,72.9]** | 59%/80% | **0.075 [0.060, 0.091]** | 0.186 [0.166, 0.207] | 29.3 | 0.321 [0.274, 0.370] | 7.0 | 34.9 | **33.1** | 16 |
 
-## 关键配对检验（正文引用）
+## Key paired tests (cited in the paper)
 
-- T1 Ling vs qwen-flash（配对 McNemar）：b(仅Ling对)=122, c(仅qwen对)=109, p=0.429859
+- T1 Ling vs qwen-flash (paired McNemar): b (only Ling correct)=122, c (only qwen correct)=109, p=0.429859
 - T2 micro-F1@0.5 Ling−qwen-flash = 0.0198 ([0.0004, 0.0391])
-- T6 MAE Ling vs deepseek（配对 Wilcoxon）：z=-4.293, p=1.8e-05
+- T6 MAE Ling vs deepseek (paired Wilcoxon): z=-4.293, p=1.8e-05
 
-## T1 vs 多数类基线（精确二项, 单侧）与 T6 vs 恒猜均值（配对 Wilcoxon）
+## T1 vs the majority-class baseline (exact binomial, one-sided) and T6 vs the constant mean (paired Wilcoxon)
 
-| Model | T1 p(vs 多数类) | T6 MAE | 均值基线 | T6 p(vs 均值) |
+| Model | T1 p (vs majority) | T6 MAE | Mean baseline | T6 p (vs mean) |
 |---|---|---|---|---|
 | qwen3-vl-flash | 0 | 42.7 | 43.0 | 0.231 |
 | qwen3-vl-plus | 0.109 | 47.1 | 43.0 | 0.00672 |

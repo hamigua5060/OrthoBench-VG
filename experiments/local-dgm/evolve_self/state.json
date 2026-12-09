@@ -186,5 +186,5 @@
   "gen3_c0"
  ],
  "best": "gen3_c0",
- "_judge_note": "z 已按修正版 composite 重算（零方差任务不计入）；原日志含 1e-9 兜底导致的 3.3e8 假值"
+ "_judge_note": "z recomputed with the corrected composite (zero-variance tasks left out); the original log contains spurious values of 3.3e8 caused by the 1e-9 fallback"
 }

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""机制诊断（预设协议 §6）：把同一个技能投到四个诊断臂，判断增益是"看图像"还是"猜先验"。
+"""Mechanism diagnosis (pre-specified protocol): apply one skill to four diagnostic arms to tell whether a gain comes from reading the image or from guessing the prior.
 
-做法：所有臂只保留 pair_id 落在 held-out test 里的条目（避免用 val/dev 泄漏）。
-  S2 文本地板（无图）/ S1 遮挡 lesion 与 random / T3-MCQ 探针 / S4 网格
+Every arm keeps only items whose pair_id is in the held-out test split (no val/dev leakage).
+  S2 text-only floor (no image) / S1 lesion and random occlusion / T3-MCQ probe / S4 grid
 
   python diagnose.py --state-dir evolve_state --models glm-4.6v --dry-run
 """
@@ -79,7 +79,7 @@ def run_arm(
         done = {json.loads(line)["id"] for line in out.open(encoding="utf-8")
                 if not json.loads(line).get("error")}
         if arm_ids <= done:
-            print(f"    {model}/{arm}: 已有 {len(done & arm_ids)}/{n_arm} 条，跳过")
+            print(f"    {model}/{arm}: {len(done & arm_ids)}/{n_arm} items already done, skipping")
             return out
     cmd = [
         sys.executable,
@@ -102,7 +102,7 @@ def run_arm(
     ]
     if ARMS[arm][1]:
         cmd.append("--no-image")
-    print(f"    {model}/{arm}: 跑 {n_arm} 条")
+    print(f"    {model}/{arm}: running {n_arm} items")
     subprocess.run(
         cmd,
         check=True,
@@ -128,7 +128,7 @@ def delta_vs_base(base_p: Path, run_p: Path) -> dict:
 
 
 def intact_delta(model: str, sid: str, pair_ids: set[str]) -> dict | None:
-    """同一批 pair_id 在完好图上的 Δ（用 transfer 阶段产出的 test 技能记录）。"""
+    """Δ on the intact images for the same pair_ids (from the test skill records of the transfer stage)."""
     cands = sorted(
         (paths.RUNS / slug(model) / "records").glob(f"*-skill-{sid}.jsonl"),
         key=lambda q: q.stat().st_size, reverse=True,
@@ -157,27 +157,27 @@ def intact_delta(model: str, sid: str, pair_ids: set[str]) -> dict | None:
 
 
 def verdict(d_intact: float | None, d_s2: float | None) -> str:
-    """预设协议 §6 判决规则。"""
+    """Verdict rule of the pre-specified protocol."""
     if d_intact is None or d_s2 is None:
-        return "缺数据"
+        return "missing data"
     if d_intact <= 0:
-        return "无增益（不进真实性判定）"
+        return "no gain (not assessed)"
     ratio = d_s2 / d_intact
     if ratio >= 0.50:
-        return f"先验捷径为主（ΔS2/Δintact={ratio:.2f}）"
+        return f"prior shortcut dominant (ΔS2/Δintact={ratio:.2f})"
     if ratio >= 0.20:
-        return f"混合（ΔS2/Δintact={ratio:.2f}）"
-    return f"视觉证据为主（ΔS2/Δintact={ratio:.2f}）"
+        return f"mixed (ΔS2/Δintact={ratio:.2f})"
+    return f"visual evidence dominant (ΔS2/Δintact={ratio:.2f})"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--state-dir", type=Path, default=paths.DGM / "evolve_state")
     ap.add_argument(
-        "--skill", default=None, help="直接指定 skill.json；默认取 state 的 best"
+        "--skill", default=None, help="path to skill.json; default: the best candidate in state"
     )
     ap.add_argument(
-        "--skill-id", default=None, help="指定归档候选 id（覆盖 state.best）"
+        "--skill-id", default=None, help="archive candidate id (overrides state.best)"
     )
     ap.add_argument(
         "--models", nargs="*", default=["glm-4.6v", "glm-4.6v-flash", "qwen3-vl-plus"]
@@ -186,13 +186,13 @@ def main() -> None:
         "--vendors",
         nargs="*",
         default=None,
-        help="与 --models 一一对应；缺省按内置表推断",
+        help="one per --models entry; inferred from the built-in table if omitted",
     )
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--max-items", type=int, default=0, help="每臂截断条数（仅冒烟用）")
+    ap.add_argument("--max-items", type=int, default=0, help="truncate each arm to this many items (smoke tests only)")
     ap.add_argument(
         "--pair-source", type=Path, default=None,
-        help="只保留出现在该文件里的 pair_id（与迁移阶段同一批题目）",
+        help="keep only pair_ids listed in this file (the same items as the transfer stage)",
     )
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
@@ -215,17 +215,17 @@ def main() -> None:
         state = json.loads((args.state_dir / "state.json").read_text(encoding="utf-8"))
         cid = args.skill_id or state.get("best")
         if not cid:
-            sys.exit("state.json 没有 best")
+            sys.exit("state.json has no best candidate")
         skill_p = args.state_dir / "skills" / cid / "skill.json"
     skill = json.loads(skill_p.read_text(encoding="utf-8"))
     skill_p = skill_io.normalized_skill_copy(skill_p, args.state_dir / "_normalized", cid)
     skill = json.loads(skill_p.read_text(encoding="utf-8"))
     sid = skill["skill_id"]
-    print(f"技能 {sid} ({skill_p})")
+    print(f"skill {sid} ({skill_p})")
 
     arms_root = args.state_dir / "diag"
     if not args.dry_run:
-        print("构建 test-only 诊断臂：")
+        print("building test-only diagnostic arms:")
         arm_dirs = build_arms(arms_root, args.max_items, args.pair_source)
     else:
         arm_dirs = {k: arms_root / k for k in ARMS}
@@ -242,7 +242,7 @@ def main() -> None:
             subset = ARMS[arm][0]
             bp = base_for(model, subset)
             if not bp.exists():
-                print(f"    {model}/{arm}: 缺基线 {bp.name}，跳过")
+                print(f"    {model}/{arm}: missing baseline {bp.name}, skipping")
                 continue
             run = run_arm(model, vendor, arm_dir, skill_p, sid, arm, args)
             d = delta_vs_base(bp, run)
@@ -287,11 +287,11 @@ def main() -> None:
     )
 
     lines = [
-        "# 机制诊断（预设协议 §6）",
+        "# Mechanism diagnosis (pre-specified protocol)",
         "",
-        f"技能 `{sid}`",
+        f"Skill `{sid}`",
         "",
-        "| 模型 | 臂 | n | Δz | p05 |",
+        "| Model | Arm | n | Δz | p05 |",
         "|---|---|---|---|---|",
     ]
     for model, arms in results.items():
@@ -304,9 +304,9 @@ def main() -> None:
             )
     lines += [
         "",
-        "## H3 判决",
+        "## H3 verdict",
         "",
-        "| 模型 | Δintact | ΔS2 | 遮挡落差 | 判决 |",
+        "| Model | Δintact | ΔS2 | Occlusion drop | Verdict |",
         "|---|---|---|---|---|",
     ]
     for model, arms in results.items():

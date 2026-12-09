@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-OrthoBench-VG v3 推理轨迹编码分析（实验计划 v3 §5 Phase D / v2 计划 D2）。
+OrthoBench-VG v3 coding of reasoning traces.
 
-对思考轮记录做正则编码（v0 口径，无需 LLM），按任务分组汇总：
-  V1 提及具体解剖位置/结构（视觉-空间指称）
-  V2 描述影像形态特征（视觉-形态描述）
-  K1 引用分类判据/编码规则（知识调用）
-  R1 出现自我质疑/纠正
-  E1 引用解剖先验/人群典型值（先验覆盖信号，POR 佐证）
+Codes the records of a thinking run with regular expressions (v0 definition, no LLM needed) and summarises by task:
+  V1 mentions a specific anatomical location / structure (visuo-spatial reference)
+  V2 describes image morphology (visual-morphological description)
+  K1 cites classification criteria / coding rules (knowledge recall)
+  R1 self-questioning / self-correction
+  E1 cites an anatomical prior / population typical value (prior-override signal, supports POR)
 
-输入记录的轨迹优先取 reasoning_content（eval_v3 落盘），
-缺失时回落 raw_response（结论文本，v2 时代记录兼容口径）。
+The trace is taken from reasoning_content (saved by eval_v3) when present,
+otherwise from raw_response (the reply text, for compatibility with v2 records).
 
-用法:
+Usage:
   python trace_analysis_v3.py --run records/qwen3-vl-flash-thinking.jsonl
   python trace_analysis_v3.py --run records/<column>/records/S0-main-thinking.jsonl --n-sample 200
 """
@@ -55,7 +55,7 @@ CODEBOOK = {
 
 
 def trace_text(rec: dict) -> tuple:
-    """(轨迹文本, 口径)：reasoning_content 优先，缺失回落 raw_response。"""
+    """(trace text, source): reasoning_content first, raw_response if it is missing."""
     if rec.get("reasoning_content"):
         return rec["reasoning_content"], "reasoning_content"
     return rec.get("raw_response") or "", "raw_response_fallback"
@@ -76,8 +76,8 @@ def code_record(rec: dict) -> dict:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--run", required=True, help="思考轮记录 jsonl")
-    ap.add_argument("--n-sample", type=int, default=None, help="抽样条数(默认全量)")
+    ap.add_argument("--run", required=True, help="records jsonl of a thinking run")
+    ap.add_argument("--n-sample", type=int, default=None, help="number of items to sample (default: all)")
     ap.add_argument("--seed", type=int, default=SEED)
     args = ap.parse_args()
 
@@ -102,8 +102,8 @@ def main():
     for c in coded:
         by_task[c["task"]].append(c)
 
-    lines = [f"# 推理轨迹编码汇总（{args.run}, n={len(coded)}）", "",
-             "| 任务 | n | " + " | ".join(d.split("_")[0] for d in dims) + " | 平均句数 | 轨迹来源 |",
+    lines = [f"# Reasoning-trace coding summary ({args.run}, n={len(coded)})", "",
+             "| Task | n | " + " | ".join(d.split("_")[0] for d in dims) + " | Mean sentences | Trace source |",
              "|---|---|" + "---|" * (len(dims) + 2)]
     for t, cs in sorted(by_task.items()):
         n = len(cs)
@@ -111,18 +111,18 @@ def main():
         src = Counter(c["trace_source"] for c in cs).most_common(1)[0][0]
         avg_sent = sum(c["n_sentences"] for c in cs) / n
         lines.append(f"| {t} | {n} | " + " | ".join(rates) + f" | {avg_sent:.0f} | {src} |")
-    lines += ["", "## 维度定义", ""]
+    lines += ["", "## Dimensions", ""]
     lines += [
-        "- V1_anatomical_reference: 提及具体解剖位置/结构词",
-        "- V2_morphology_description: 描述影像形态特征词",
-        "- K1_criteria_citation: 引用分类判据/编码规则",
-        "- R1_self_correction: 自我质疑/纠正标记",
-        "- E1_prior_override: 解剖先验/人群典型值引用（POR 佐证）",
-        "- visual_any: V1 或 V2 任一命中",
+        "- V1_anatomical_reference: mentions a specific anatomical location / structure",
+        "- V2_morphology_description: describes image morphology",
+        "- K1_criteria_citation: cites classification criteria / coding rules",
+        "- R1_self_correction: self-questioning / correction markers",
+        "- E1_prior_override: cites an anatomical prior / population typical value (supports POR)",
+        "- visual_any: V1 or V2 present",
         "",
-        "## 预期形态（计划 §1.2）",
-        "- 决策类（T1/T4）K1 高而 visual_any 相对低；感知/计数类（T2/T5）若 visual_any 也低，",
-        "  支持“推理没在看图”；E1 在 T5/T6 升高则佐证先验覆盖。",
+        "## Expected pattern",
+        "- Decision tasks (T1/T4): high K1 and relatively low visual_any; if visual_any is also low on perception / counting tasks (T2/T5),",
+        "  that supports reasoning that does not use the image; higher E1 on T5/T6 supports prior override.",
     ]
     (OUT / "summary.md").write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines[:12]))

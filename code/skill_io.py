@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把归档里的候选技能复制成"文件身份唯一"的版本。
+"""Copy archived candidate skills into versions with unique file identities.
 
-问题：变异保留父技能的 skill_id，于是所有候选的评估记录都叫
-`<split>-skill-textbook_v1-<cid>.jsonl`，迁移/诊断阶段（不带 run-tag）会撞名，
-续跑逻辑会把别人的记录当成自己的。
+Problem: a mutation keeps the parent's skill_id, so the evaluation records of every candidate are named
+`<split>-skill-textbook_v1-<cid>.jsonl`; in the transfer / diagnosis stages (no run-tag) the names would collide
+and the resume logic would take another candidate's records for its own.
 
-做法：复制到 `<root>/<cid>/skill.json`，并把 skill_id 改成候选 id。只影响下游
-（transfer/diagnose）的文件命名，不动进化阶段的任何记录。
+Fix: copy to `<root>/<cid>/skill.json` and set skill_id to the candidate id. This only changes file names downstream
+(transfer / diagnose) and leaves every record of the evolution stage untouched.
 """
 
 from __future__ import annotations

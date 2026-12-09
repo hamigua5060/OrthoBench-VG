@@ -1,8 +1,8 @@
-# 深化统计（Table 2 配套）
+# Further statistics (companion to Table 2)
 
-## A. T1 两两 McNemar（p 值; <0.05 为显著差异）
+## A. T1 pairwise McNemar (p value; <0.05 = significant difference)
 
-| 对比 | p | 仅A对/仅B对 |
+| Pair | p | only A correct / only B correct |
 |---|---|---|
 | qwen3-vl-flash vs qwen3-vl-plus | 0 | 220/84 |
 | qwen3-vl-flash vs glm-4.6v | 0 | 235/96 |
@@ -13,11 +13,11 @@
 | glm-4.6v vs ling-3.0-flash-vl | 0 | 145/293 |
 | glm-4.5v vs ernie-4.5-turbo-vl | 0 | 175/86 |
 
-显著对（p<0.05）共 17/21。
+Significant pairs (p<0.05): 17/21.
 
-## B. T4 QWK 两两差值（bootstrap2000, 显著=CI不含0）
+## B. T4 QWK pairwise differences (bootstrap 2,000; significant = CI excludes 0)
 
-| 对比 | QWK差 | CI95 | 显著 |
+| Pair | QWK difference | CI95 | Significant |
 |---|---|---|---|
 | qwen3-vl-flash vs glm-4.5v | -0.292 | [-0.352,-0.232] | ✓ |
 | qwen3-vl-flash vs ling-3.0-flash-vl | -0.261 | [-0.314,-0.211] | ✓ |
@@ -41,9 +41,9 @@
 | glm-4.6v vs ernie-4.5-turbo-vl | +0.024 | [-0.047,0.092] |  |
 | qwen3-vl-plus vs ernie-4.5-turbo-vl | -0.015 | [-0.088,0.056] |  |
 
-显著对 15/21。
+Significant pairs: 15/21.
 
-## C. 塌缩率（最高频答案占比）
+## C. Collapse (share of the most frequent answer)
 
 | Model | T1 | T3 | T4 | T5 | T6 |
 |---|---|---|---|---|---|
@@ -55,9 +55,9 @@
 | deepseek-flash | abnormal(66%) | ["23r-m/2.1", "23u-e/7"](84%) | 3(56%) | L5(17%) | 156.0(32%) |
 | ling-3.0-flash-vl | normal(61%) | ["23r-e/2.1", "23u-e/7"](87%) | 0(59%) | L5(16%) | 156.0(19%) |
 
-## D/E. 先验覆盖率 POR 与 T6 锚定
+## D/E. Prior override rate (POR) and T6 anchoring
 
-| Model | T5先验率(测≥23) | T6先验率(测落均值带) | T6预测中位 | GT均值 |
+| Model | T5 POR (pred ≥23) | T6 POR (pred in mean band) | T6 median prediction | GT mean |
 |---|---|---|---|---|
 | qwen3-vl-flash | 20.5% | 18.5% | 102 | 118 |
 | qwen3-vl-plus | 21.8% | 14.6% | 144 | 118 |

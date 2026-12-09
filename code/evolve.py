@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""DGM-lite 进化回路（预设协议 §4）。
+"""DGM-lite evolution loop (pre-specified protocol).
 
-每一代：选 parent → 从 parent 的失败样本生成一个单点变异 → 在 val 上评估 →
-按四条 accept 规则判定 → 入归档。全部状态落盘，可中断续跑。
+Each generation: pick a parent → make one single-point mutation from the parent's failures → evaluate on val →
+apply the four accept rules → add to the archive. All state is saved, so runs can be interrupted and resumed.
 
   python evolve.py --seed-skill skills/textbook_v1/skill.json \
       --base-records records/glm-4.6v/records/OrthoBench-VG-lite-base.jsonl \
       --vendor zhipu --model glm-4.6v --generations 12 --candidates 2
 
-  # 冒烟（每任务 8 条、1 代 1 候选）
+  # smoke test (8 items per task, 1 generation, 1 candidate)
   python evolve.py ... --max-items 48 --generations 1 --candidates 1 --state-dir evolve_state_smoke
 """
 
@@ -83,7 +83,7 @@ ACTIONS = {
 
 
 def apply_action(skill: dict, act: dict) -> dict | None:
-    """把一次动作机械地作用到技能上；越界则返回 None（不改半截）。"""
+    """Apply one action to the skill mechanically; return None if it is out of bounds (no partial edits)."""
     name, p = act.get("action"), act.get("params") or {}
     if name not in ACTIONS:
         return None
@@ -135,7 +135,7 @@ def apply_action(skill: dict, act: dict) -> dict | None:
     return s
 
 
-# ---------------------------------------------------------------- 落盘
+# ---------------------------------------------------------------- persistence
 
 
 def now() -> str:
@@ -182,7 +182,7 @@ class State:
         return next(c for c in self.data["candidates"] if c["id"] == cid)
 
 
-# ---------------------------------------------------------------- 评估
+# ---------------------------------------------------------------- evaluation
 
 
 def make_val_slice(max_items: int, out: Path) -> Path:
@@ -226,7 +226,7 @@ def evaluate(state: State, cid: str, skill_path: Path, val_slice: Path, args) ->
     ]
     if args.rpm:
         cmd += ["--rpm", str(args.rpm)]
-    # 崩溃重启后同一 cid 可能被重新变异成不同技能，旧记录必须作废
+    # after a crash the same cid may be re-mutated into a different skill, so old records must be discarded
     slug0 = re.sub(r"[^A-Za-z0-9._-]+", "--", args.model)
     rec_dir = out_dir / slug0 / "records"
     want = skill_hash_of(skill_path)
@@ -238,7 +238,7 @@ def evaluate(state: State, cid: str, skill_path: Path, val_slice: Path, args) ->
         if first.get("skill_hash") and first["skill_hash"] != want:
             stale = f.with_suffix(".stale.jsonl")
             f.replace(stale)
-            print(f"  [{cid}] 旧记录 skill_hash 不匹配，已改名 {stale.name}")
+            print(f"  [{cid}] old records have a different skill_hash, renamed to {stale.name}")
     subprocess.run(
         cmd,
         check=True,
@@ -249,7 +249,7 @@ def evaluate(state: State, cid: str, skill_path: Path, val_slice: Path, args) ->
     slug = re.sub(r"[^A-Za-z0-9._-]+", "--", args.model)
     hits = sorted((out_dir / slug / "records").glob(f"*-{cid}.jsonl"))
     if not hits:
-        raise RuntimeError(f"找不到 {cid} 的评估记录")
+        raise RuntimeError(f"no evaluation records for {cid}")
     return hits[-1]
 
 
@@ -258,7 +258,7 @@ def judge(cand_run: Path, base_run: Path, noise_floor: float) -> dict:
     cand = st.load_run(cand_run)
     by_task = st.task_deltas(base, cand)
     summary = st.summarize(by_task, target_n=len(cand))
-    if "z_p05" not in summary:  # 全部条目不可评分时 summarize 只返回 n_tasks=0
+    if "z_p05" not in summary:  # summarize returns only n_tasks=0 when no item can be scored
         summary.update({"z_median": float("-inf"), "z_p05": float("-inf"),
                         "per_task_mean": {}, "per_task_flip": {}, "n_items": 0, "n_tasks": 0})
 
@@ -309,7 +309,7 @@ def judge(cand_run: Path, base_run: Path, noise_floor: float) -> dict:
 
 
 def pareto_front(state) -> list[str]:
-    """按任务的 Pareto 前沿：没有任何候选在所有任务上都不劣于它且至少一项更好。"""
+    """Per-task Pareto front: no other candidate is at least as good on every task and better on one."""
     rows = [(c["id"], (c.get("result") or {}).get("per_task_mean") or {})
             for c in state.data["candidates"]
             if (c.get("result") or {}).get("n_tasks") == 6]
@@ -330,7 +330,7 @@ def pareto_front(state) -> list[str]:
 
 
 def select_parent(state: "State", rng: random.Random) -> str:
-    """按综合指数 softmax 从整个归档（含未 accept）采样 parent——开放式搜索的要点。"""
+    """Sample the parent from the whole archive (accepted or not) by softmax over the composite index, which keeps the search open-ended."""
     front = set(pareto_front(state))
     pool = [c for c in state.data["candidates"]
             if c.get("result") and (c["id"] in front or not front)]
@@ -344,7 +344,7 @@ def select_parent(state: "State", rng: random.Random) -> str:
     return rng.choices(pool, weights=weights, k=1)[0]["id"]
 
 
-# ---------------------------------------------------------------- 变异
+# ---------------------------------------------------------------- mutation
 
 
 def failure_cases(records: dict, k: int = 10) -> str:
@@ -354,7 +354,7 @@ def failure_cases(records: dict, k: int = 10) -> str:
         good = s.get("exact", s.get("f1", 0)) >= 1 if isinstance(s, dict) else False
         if not good:
             bad.append(r)
-    # 按任务轮转取样：直接按 task 排序取前 k 会让 evolver 永远只看得到 T1 的失败
+    # round-robin over tasks: taking the first k after sorting by task would show the evolver only T1 failures
     by_task: dict[str, list[dict]] = {}
     for r in bad:
         by_task.setdefault(r.get("task", "?"), []).append(r)
@@ -387,7 +387,7 @@ def failure_cases(records: dict, k: int = 10) -> str:
 
 
 def call_evolver(args, prompt: str, tries: int = 3) -> str:
-    """evolver 调用失败不能带崩整个回路——最终失败时退回确定性变异。"""
+    """A failed evolver call must not stop the loop; after the last failure fall back to a deterministic mutation."""
     from openai import OpenAI
 
     vendor = dict(ev3.VENDORS[args.evolver_vendor])
@@ -398,7 +398,7 @@ def call_evolver(args, prompt: str, tries: int = 3) -> str:
         timeout=180,
         max_retries=0,
     )
-    last: Exception = RuntimeError("evolver 未调用")
+    last: Exception = RuntimeError("evolver not called")
     for i in range(tries):
         try:
             content, *_ = ev3.chat_once(
@@ -411,13 +411,13 @@ def call_evolver(args, prompt: str, tries: int = 3) -> str:
             return content
         except Exception as e:  # noqa: BLE001
             last = e
-            print(f"  evolver 调用失败({type(e).__name__})，第 {i + 1}/{tries} 次")
+            print(f"  evolver call failed ({type(e).__name__}), attempt {i + 1}/{tries}")
             time.sleep(min(10 * (i + 1), 30))
     raise last
 
 
 def extract_json(text: str) -> dict | None:
-    """容错解析：去代码围栏；strict=False 允许字符串里出现字面换行（模型常这么干）。"""
+    """Lenient parsing: strip code fences; strict=False allows literal newlines in strings (models often emit them)."""
     if not text:
         return None
     t = re.sub(r"```(?:json)?", "", text).strip().strip("`").strip()
@@ -438,7 +438,7 @@ def changed_sections(a: dict, b: dict) -> list[str]:
 
 
 def fallback_mutation(skill: dict, i: int) -> dict:
-    """LLM 变异不可用时的确定性单点变异，保证搜索不至于停摆。"""
+    """Deterministic single-point mutation used when the LLM mutation is unavailable, so the search never stalls."""
     s = json.loads(json.dumps(skill))
     kinds = ["grid", "selfcheck", "contract", "abstain"]
     kind = kinds[i % len(kinds)]
@@ -478,7 +478,7 @@ def fallback_mutation(skill: dict, i: int) -> dict:
 
 
 def history_block(state, last: int = 5) -> str:
-    """把最近几次变异的真实结果喂回 evolver；否则它会反复提同一个已知有害的改动。"""
+    """Feed the measured results of recent mutations back to the evolver; otherwise it keeps proposing the same harmful edit."""
     rows = [
         c for c in state.data["candidates"] if c.get("result") and c.get("gen", 0) > 0
     ][-last:]
@@ -503,7 +503,7 @@ def history_block(state, last: int = 5) -> str:
 
 
 def mutate(parent_skill: dict, failures: str, args, attempt: int) -> tuple[dict, str]:
-    """让 evolver 选一个动作；动作非法或改动面过大就带着理由重试，最多 3 次。"""
+    """Ask the evolver for one action; if it is invalid or too large, retry with the reason, at most 3 times."""
     history = ""
     for _ in range(3):
         prompt = (
@@ -518,7 +518,7 @@ def mutate(parent_skill: dict, failures: str, args, attempt: int) -> tuple[dict,
         try:
             act = extract_json(call_evolver(args, prompt))
         except Exception as e:  # noqa: BLE001
-            print(f"  evolver 最终失败：{type(e).__name__}，改用确定性变异")
+            print(f"  evolver failed: {type(e).__name__}, using a deterministic mutation")
             break
         if not act:
             history = (
@@ -561,7 +561,7 @@ def mutate(parent_skill: dict, failures: str, args, attempt: int) -> tuple[dict,
     return fallback_mutation(parent_skill, attempt), "fallback"
 
 
-# ---------------------------------------------------------------- 主回路
+# ---------------------------------------------------------------- main loop
 
 
 def main() -> None:
@@ -584,12 +584,12 @@ def main() -> None:
     ap.add_argument(
         "--confirm",
         action="store_true",
-        help="搜索集通过后，再用全量 val 确认一次（预设协议修订 A3）",
+        help="after passing on the search slice, confirm once on the full val split (protocol amendment A3)",
     )
     ap.add_argument(
         "--placebo",
         action="store_true",
-        help="C2 安慰剂回路：不产生任何改动，只测'什么都没改'时 accept 规则会不会误收",
+        help="C2 placebo loop: makes no edits and only tests whether the accept rule admits unchanged skills",
     )
     args = ap.parse_args()
     args.evolver_vendor = args.evolver_vendor or args.vendor
@@ -599,7 +599,7 @@ def main() -> None:
     floor_p = paths.STATS / "noise_floor.json"
     if not floor_p.exists():
         sys.exit(
-            "缺 derived/stats/noise_floor.json，先跑 noise_floor.py（预设协议 §4.5 硬闸门）"
+            "derived/stats/noise_floor.json is missing; run noise_floor.py first (required gate of the protocol)"
         )
     noise_floor = json.loads(floor_p.read_text(encoding="utf-8"))["noise_floor"]
 
@@ -610,7 +610,7 @@ def main() -> None:
     )
     n_val = sum(1 for _ in val_slice.open(encoding="utf-8"))
     print(
-        f"val 切片 {n_val} 条 | 噪声下限 {noise_floor:.4f} | accept 门槛 z≥{2 * noise_floor:.4f}"
+        f"val slice {n_val} items | noise floor {noise_floor:.4f} | accept threshold z≥{2 * noise_floor:.4f}"
     )
 
     if not state.data["candidates"]:
@@ -634,7 +634,7 @@ def main() -> None:
                 }
             )
             state.data["best"] = seed_id
-            print(f"[dry] 将评估种子 {seed_id}")
+            print(f"[dry] would evaluate seed {seed_id}")
         else:
             run = evaluate(state, seed_id, state.skill_path(seed_id), val_slice, args)
             res = judge(run, Path(args.base_records), noise_floor)
@@ -651,7 +651,7 @@ def main() -> None:
                 }
             )
             print(
-                f"[gen0] 种子 z={res['z_median']:+.4f} (p05={res['z_p05']:+.4f}) "
+                f"[gen0] seed z={res['z_median']:+.4f} (p05={res['z_p05']:+.4f}) "
                 f"acc={res['accepted']} rules={res['rules']}"
             )
 
@@ -695,7 +695,7 @@ def main() -> None:
                 res["confirm"] = cres
                 accepted = cres["accepted"]
                 print(
-                    f"  [{cid}] 搜索集通过 → 全量确认 z={cres['z_median']:+.4f} "
+                    f"  [{cid}] passed search slice → full confirmation z={cres['z_median']:+.4f} "
                     f"accepted={accepted}"
                 )
             res["accepted"] = accepted
@@ -717,7 +717,7 @@ def main() -> None:
             )
 
     print(
-        f"\n归档：{len(state.data['candidates'])} 个候选，{len(state.data['accepted'])} 个 accepted"
+        f"\narchive: {len(state.data['candidates'])} candidates, {len(state.data['accepted'])} accepted"
     )
     print(f"best = {state.data['best']}")
 

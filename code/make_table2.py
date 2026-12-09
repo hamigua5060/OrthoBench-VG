@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Table 2 生成器：OrthoBench-VG 主榜统计检验版（实验计划 v3 §5.2 / 文档 §5）。
+Table 2 generator: the OrthoBench-VG main leaderboard with statistical tests.
 
-对 records/ 下七列(lite 全量 4,631, 非思考)计算:
-  T1 acc + Wilson95 + 敏感度/特异度 + vs 多数类基线的精确二项检验
+Computes for the seven columns under records/ (full lite set of 4,631 items, non-thinking):
+  T1 acc + Wilson 95% CI + sensitivity/specificity + exact binomial test vs the majority-class baseline
   T2 micro-F1@0.5 + bootstrap95
-  T3 集合F1 + bootstrap95
+  T3 set-F1 + bootstrap 95% CI
   T4 acc(Wilson) + QWK + bootstrap95
-  T5 计数/层级 acc + Wilson
-  T6 MAE + 配对 Wilcoxon(vs 恒猜样本均值基线) + bootstrap95
-  未解析率
-关键配对检验(论文正文引用):
-  T1: Ling vs qwen3-vl-flash 配对 McNemar
-  T2: Ling vs qwen3-vl-flash micro-F1 差值 bootstrap
-  T4: QWK 最高两名的配对差值 bootstrap(按条目重抽)
-  T6: MAE 最低两名的配对 Wilcoxon
+  T5 count / level acc + Wilson
+  T6 MAE + paired Wilcoxon (vs always answering the sample mean) + bootstrap 95% CI
+  unparsed rate
+Key paired tests (cited in the paper):
+  T1: Ling vs qwen3-vl-flash, paired McNemar
+  T2: Ling vs qwen3-vl-flash, bootstrap of the micro-F1 difference
+  T4: paired bootstrap of the QWK difference between the top two (items resampled)
+  T6: paired Wilcoxon between the two lowest MAEs
 
-输出: derived/stats/table2.md / table2.tex / table2_stats.json
+Output: derived/stats/table2.md / table2.tex / table2_stats.json
 """
 import json
 import random
@@ -31,7 +31,7 @@ sys.path.insert(0, str(HERE))
 from stats_v3 import wilson_ci, binom_test, mcnemar_exact, paired_bootstrap, wilcoxon_signed_rank  # noqa: E402
 
 RUNS = paths.RUNS
-N_BOOT = 5000  # 每模型每个 bootstrap 指标 5000 次(七列×多指标, 纯标准库下兼顾精度与耗时)
+N_BOOT = 5000  # 5,000 resamples per model and bootstrap metric (balances precision and run time with the standard library only)
 SEED = 42
 
 MODELS = [
@@ -53,15 +53,15 @@ def load(model):
             continue
         try:
             out.append(json.loads(l))
-        except Exception:  # noqa: BLE001 中断残留的半行
+        except Exception:  # noqa: BLE001 partial line left by an interrupted run
             bad += 1
     if bad:
-        print(f"[warn] {model}: 跳过 {bad} 行损坏记录")
+        print(f"[warn] {model}: skipped {bad} corrupt lines")
     return out
 
 
 def boot_ci(vals, agg=None, n=N_BOOT):
-    """均值(或自定义 agg)的 bootstrap95。vals 为逐条指标。"""
+    """Bootstrap 95% CI of the mean (or a custom agg). vals holds per-item values."""
     agg = agg or (lambda xs: sum(xs) / len(xs))
     rng = random.Random(SEED)
     n_items = len(vals)
@@ -74,7 +74,7 @@ def boot_ci(vals, agg=None, n=N_BOOT):
 
 
 def micro_f1_at(recs, thr=0.5):
-    """T2 micro-F1@thr + 逐条(tp,n_pred,n_gt)以便 bootstrap。"""
+    """T2 micro-F1@thr + per-item (tp, n_pred, n_gt) for the bootstrap."""
     per = []
     for r in recs:
         sc = r.get("score") or {}
@@ -132,7 +132,7 @@ def main():
             by.setdefault(r["task"], []).append(r)
         row = {"model": disp, "key": key, "n": len(recs)}
 
-        # 未解析
+        # unparsed
         row["unparsed"] = sum(1 for r in recs if not r.get("error") and not r.get("parse_ok"))
 
         # T1
@@ -154,7 +154,7 @@ def main():
         lo, hi = boot_ci(per, agg=agg)
         row["T2"] = {"f1_05": f1, "ci": [lo, hi], "n": len(t2)}
 
-        # T3 集合F1
+        # T3 set-F1
         t3 = [r for r in by.get("T3", []) if r.get("score")]
         v3 = [r["score"]["f1"] for r in t3]
         lo, hi = boot_ci(v3)
@@ -169,7 +169,7 @@ def main():
         qlo, qhi = qwk_boot(pairs4)
         row["T4"] = {"acc": k4 / n4, "ci": wilson_ci(k4, n4), "qwk": q, "qwk_ci": [qlo, qhi], "n": n4}
 
-        # T5 计数/层级
+        # T5 count / level
         t5c = [r for r in by.get("T5", []) if r.get("score") and r["answer_type"] == "integer"]
         t5l = [r for r in by.get("T5", []) if r.get("score") and r["answer_type"] != "integer"]
         if t5c:
@@ -179,7 +179,7 @@ def main():
             kl = sum(r["score"]["exact"] for r in t5l)
             row["T5l"] = {"acc": kl / len(t5l), "ci": wilson_ci(kl, len(t5l)), "n": len(t5l)}
 
-        # T6 MAE + Wilcoxon vs 恒猜均值基线(配对) + bootstrap
+        # T6 MAE + paired Wilcoxon vs the constant-mean baseline + bootstrap
         t6 = [r for r in by.get("T6", []) if r.get("score")]
         gts = [float(r["gt_answer"]) for r in t6]
         mu = sum(gts) / len(gts)
@@ -194,7 +194,7 @@ def main():
         out[key] = row
         table_rows.append(row)
 
-    # ---------- 关键配对检验 ----------
+    # ---------- key paired tests ----------
     pairs_out = {}
     ling, qw = load("ling-3.0-flash-vl"), load("qwen3-vl-flash")
 
@@ -213,7 +213,7 @@ def main():
     pairs_out["T1_ling_vs_qwenflash"] = mcnemar_exact(
         sum(1 for x, y in zip(va, vb) if x > y), sum(1 for x, y in zip(va, vb) if x < y))
 
-    # T2: Ling vs qwen-flash micro-F1 差值 bootstrap(配对按条目)
+    # T2: Ling vs qwen-flash, bootstrap of the micro-F1 difference (paired by item)
     a2, b2 = per_id(ling, "T2"), per_id(qw, "T2")
     ids2 = sorted(i for i in set(a2) & set(b2) if a2[i].get("score") and b2[i].get("score"))
     pa = [(sum(1 for v2 in a2[i]["score"].get("matched_ious", []) if v2 >= 0.5), a2[i]["score"]["n_pred"], a2[i]["score"]["n_gt"]) for i in ids2]
@@ -239,7 +239,7 @@ def main():
         "ci95": [round(diffs[int(0.025 * N_BOOT)], 4), round(diffs[int(0.975 * N_BOOT) - 1], 4)],
         "note": "Ling−qwen-flash, paired item bootstrap 5000"}
 
-    # T6: Ling vs deepseek MAE 配对 Wilcoxon
+    # T6: Ling vs deepseek, paired Wilcoxon on MAE
     dsk = load("deepseek-flash")
     a6, b6 = per_id(ling, "T6"), per_id(dsk, "T6")
     ids6 = sorted(i for i in set(a6) & set(b6) if a6[i].get("score") and b6[i].get("score"))
@@ -248,17 +248,17 @@ def main():
 
     out["_paired_tests"] = pairs_out
 
-    # ---------- 输出 ----------
+    # ---------- output ----------
     stats_dir = paths.STATS
     stats_dir.mkdir(exist_ok=True)
     (stats_dir / "table2_stats.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # Markdown
     lines = [
-        "# Table 2 主榜（统计检验版）",
+        "# Table 2 main leaderboard (with statistical tests)",
         "",
-        "OrthoBench-VG-lite 全量 4,631 条 × 7 模型，非思考模式，解析器 v3.2。",
-        "括号内为 95% CI（Wilson 或 bootstrap 5000 次）。**粗体** = 列内最优。",
+        "Full OrthoBench-VG-lite set, 4,631 items × 7 models, non-thinking mode, parser v3.2.",
+        "95% CIs in brackets (Wilson or 5,000 bootstrap resamples). **Bold** = best in the column.",
         "",
         "| Model | T1 Acc | Sens/Spec | T2 mF1@.5 | T3 Set-F1 | T4 Acc | T4 QWK | T5 Cnt | T5 Lvl | T6 MAE(mo) | Unparsed |",
         "|---|---|---|---|---|---|---|---|---|---|---|",
@@ -277,8 +277,8 @@ def main():
         t1 = r["T1"]
 
         def b(fmt_val, target):
-            """最优加粗; 传格式化前的数值比较。"""
-            return fmt_val  # 占位, 下面直接比较数值
+            """Bold the best value; compare the numbers before formatting."""
+            return fmt_val  # placeholder; the numbers are compared below
 
         t1s = f"{100*t1['acc']:.1f} [{100*t1['ci'][0]:.1f},{100*t1['ci'][1]:.1f}]"
         if abs(t1["acc"] - best["T1"]) < 1e-9:
@@ -304,19 +304,19 @@ def main():
             f"| {t6s} | {r['unparsed']} |")
     lines += [
         "",
-        "## 关键配对检验（正文引用）",
+        "## Key paired tests (cited in the paper)",
         "",
-        f"- T1 Ling vs qwen-flash（配对 McNemar）：b(仅Ling对)={pairs_out['T1_ling_vs_qwenflash']['b_only_a_correct']}, "
-        f"c(仅qwen对)={pairs_out['T1_ling_vs_qwenflash']['c_only_b_correct']}, "
+        f"- T1 Ling vs qwen-flash (paired McNemar): b (only Ling correct)={pairs_out['T1_ling_vs_qwenflash']['b_only_a_correct']}, "
+        f"c (only qwen correct)={pairs_out['T1_ling_vs_qwenflash']['c_only_b_correct']}, "
         f"p={pairs_out['T1_ling_vs_qwenflash']['p_value']}",
         f"- T2 micro-F1@0.5 Ling−qwen-flash = {pairs_out['T2_ling_vs_qwenflash_f1diff']['diff']} "
         f"({pairs_out['T2_ling_vs_qwenflash_f1diff']['ci95']})",
-        f"- T6 MAE Ling vs deepseek（配对 Wilcoxon）：z={pairs_out['T6_ling_vs_deepseek']['z']}, "
+        f"- T6 MAE Ling vs deepseek (paired Wilcoxon): z={pairs_out['T6_ling_vs_deepseek']['z']}, "
         f"p={pairs_out['T6_ling_vs_deepseek']['p_value']}",
         "",
-        "## T1 vs 多数类基线（精确二项, 单侧）与 T6 vs 恒猜均值（配对 Wilcoxon）",
+        "## T1 vs the majority-class baseline (exact binomial, one-sided) and T6 vs the constant mean (paired Wilcoxon)",
         "",
-        "| Model | T1 p(vs 多数类) | T6 MAE | 均值基线 | T6 p(vs 均值) |",
+        "| Model | T1 p (vs majority) | T6 MAE | Mean baseline | T6 p (vs mean) |",
         "|---|---|---|---|---|",
     ]
     for r in table_rows:
@@ -328,4 +328,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import sys
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     main()

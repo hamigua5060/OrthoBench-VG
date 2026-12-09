@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-OrthoBench-VG v3 子集构造器（实验计划 v3 §2）。
+OrthoBench-VG v3 subset builder.
 
-从 OrthoBench-VG-lite 抽样生成 S0–S4 防捷径子集，全部确定性（seed 固定）：
+Samples the S0-S4 anti-shortcut subsets from OrthoBench-VG-lite, all deterministic (fixed seed):
 
-  S0-main          主验证集 n=200/任务（T5 计数:层级=60:140）
-  S1-occlude-lesion   T2 病灶遮挡（GT bbox 外扩5px，周边20px环带中值填充，σ=3羽化）
-  S1-occlude-random   T2 随机位置对照（同尺寸、与全部GT框IoU=0，同样填充）
-  S2-textonly      纯文本地板（Image=null，题干不变）
-  S3-P1-paraphrase 题干改写（每任务3模板，按pair_id哈希确定性选取；长定义块保留）
-  S3-P2-mcq        MCQ化对照（T1/T4/T5/T6，干扰项由GT邻域生成）
-  S3-P3-context    无关上下文注入（题干前加1句固定句库）
-  S4-grid          3×3网格锚定（T2主骨折格子，9选1）
+  S0-main          main validation set, n=200 per task (T5 count:level = 60:140)
+  S1-occlude-lesion   T2 lesion occlusion (GT box grown by 5 px, filled with the median of a 20 px surrounding ring, σ=3 feathering)
+  S1-occlude-random   T2 random-position control (same size, IoU=0 with every GT box, same fill)
+  S2-textonly      text-only floor (Image=null, question unchanged)
+  S3-P1-paraphrase question paraphrase (3 templates per task, chosen deterministically by pair_id hash; long definition blocks kept)
+  S3-P2-mcq        multiple-choice control (T1/T4/T5/T6, distractors drawn from the GT neighbourhood)
+  S3-P3-context    irrelevant-context injection (one sentence from a fixed pool before the question)
+  S4-grid          3×3 grid anchoring (cell of the main T2 fracture, 1 of 9)
 
-每条记录新增字段：pair_id（原ID）、subset（子集标签）、image_root
-（"source"=源数据根 / "subset"=子集目录 / "none"=无图）；
-ID = "{pair_id}__{subset标签}"，保证跨子集逐条配对。
+Fields added to every record: pair_id (original ID), subset (subset label), image_root
+("source" = source data root / "subset" = subset directory / "none" = no image);
+ID = "{pair_id}__{subset label}", so items pair one-to-one across subsets.
 
-用法:
-  python build_subsets_v3.py                       # 全部子集
+Usage:
+  python build_subsets_v3.py                       # all subsets
   python build_subsets_v3.py --subsets S0-main,S2-textonly
-  python build_subsets_v3.py --n-per-task 2 --out subsets_v3_smoke  # 试跑
+  python build_subsets_v3.py --n-per-task 2 --out subsets_v3_smoke  # smoke test
 """
 import argparse
 import hashlib
@@ -39,19 +39,19 @@ HERE = Path(__file__).resolve().parent
 import paths
 DEFAULT_DATA_ROOT = paths.LITE
 SEED = 42
-SAMPLING_SEED = 20260817  # 与 eval_qwen3vl 抽样约定一致
+SAMPLING_SEED = 20260817  # same sampling convention as eval_qwen3vl
 TASKS = ["T1", "T2", "T3", "T4", "T5", "T6"]
 
 
-# ---------------------------------------------------------------- 工具
+# ---------------------------------------------------------------- helpers
 
 def stable_pick(pair_id: str, n: int) -> int:
-    """pair_id 哈希确定性选择，避免维护随机状态。"""
+    """Deterministic choice by pair_id hash, so no random state has to be kept."""
     return int(hashlib.md5(pair_id.encode("utf-8")).hexdigest(), 16) % n
 
 
 def shuffled(values: list, key: str) -> list:
-    """按 key 派生种子的确定性洗牌。"""
+    """Deterministic shuffle with a seed derived from key."""
     rng = random.Random(int(hashlib.md5(key.encode("utf-8")).hexdigest()[:12], 16))
     out = list(values)
     rng.shuffle(out)
@@ -59,7 +59,7 @@ def shuffled(values: list, key: str) -> list:
 
 
 def first_sentence_split(question: str):
-    """拆出第一句（到第一个 ? 或换行）与剩余部分，长定义块原样保留。"""
+    """Split off the first sentence (up to the first ? or newline) from the rest; long definition blocks stay as they are."""
     m = re.search(r"[?\n]", question)
     if not m:
         return question, ""
@@ -67,7 +67,7 @@ def first_sentence_split(question: str):
     return question[:cut].strip(), question[cut:].lstrip("\n")
 
 
-# ---------------------------------------------------------------- 题干模板（S3-P1）
+# ---------------------------------------------------------------- question templates (S3-P1)
 
 T1_PARA = [
     "Assess this radiograph and state whether musculoskeletal findings are absent or present. Reply with exactly one word: normal or abnormal.",
@@ -164,10 +164,10 @@ def paraphrase(rec: dict) -> str:
     return new + ("\n\n" + tail if tail else "")
 
 
-# ---------------------------------------------------------------- MCQ（S3-P2）
+# ---------------------------------------------------------------- MCQ (S3-P2)
 
 def level_neighbors(level: str, k: int = 3) -> list:
-    """同区邻椎：letter num±1,±2 …（num≥1），不足时从相邻区补。"""
+    """Neighbouring vertebrae in the same region: letter num±1, ±2 ... (num≥1), topped up from the adjacent region."""
     letter, num = level[0].upper(), int(level[1:])
     out = []
     for d in (1, -1, 2, -2, 3, -3):
@@ -195,7 +195,7 @@ def band_center_months(b: int) -> int:
 
 
 def make_mcq(rec: dict):
-    """返回 (mcq_question, options, answer_letter, value_map)；options=[{'letter','value','display'}]"""
+    """Return (mcq_question, options, answer_letter, value_map); options=[{'letter','value','display'}]"""
     t, gt = rec["Task"], rec["Answer"]
     if t == "T1":
         vals = ["normal", "abnormal"]
@@ -229,7 +229,7 @@ def make_mcq(rec: dict):
                 bands.append(b)
             if len(bands) >= 4:
                 break
-        vals = bands  # 值=档位索引，display=档位描述，映射值=档中心月龄
+        vals = bands  # value = band index, display = band label, mapped value = band-centre age in months
         displays = [f"{b * 24}–{b * 24 + 23} months" for b in bands]
     else:
         return None
@@ -255,14 +255,14 @@ def make_mcq(rec: dict):
 MCQ_ELIGIBLE = {"T1": True, "T4": True, "T5": True, "T6": True}
 
 
-# ---------------------------------------------------------------- S1 遮挡
+# ---------------------------------------------------------------- S1 occlusion
 
 def _clamp(v, lo, hi):
     return max(lo, min(hi, v))
 
 
 def ring_median(img: Image.Image, box: tuple) -> int:
-    """box 外扩 20px 环带像素中值（box 已含 +5px 外扩）。"""
+    """Median of the 20 px ring around box (box already includes the +5 px margin)."""
     W, H = img.size
     x1, y1, x2, y2 = [int(round(v)) for v in box]
     rx1, ry1, rx2, ry2 = _clamp(x1 - 20, 0, W - 1), _clamp(y1 - 20, 0, H - 1), _clamp(x2 + 20, 1, W), _clamp(y2 + 20, 1, H)
@@ -282,7 +282,7 @@ def ring_median(img: Image.Image, box: tuple) -> int:
 
 
 def occlude(img: Image.Image, boxes: list) -> Image.Image:
-    """周边中值填充 + σ=3 羽化。boxes 为 512 画布 xyxy。"""
+    """Surrounding-median fill + σ=3 feathering. boxes are xyxy on the 512 canvas."""
     W, H = img.size
     for (x1, y1, x2, y2) in boxes:
         x1, y1 = _clamp(int(round(x1)), 0, W - 1), _clamp(int(round(y1)), 0, H - 1)
@@ -304,7 +304,7 @@ def expanded_boxes(boxes: list, margin: int = 5) -> list:
 
 
 def random_boxes(boxes: list, key: str, size: int = 512) -> list:
-    """与每个 GT 框同尺寸、IoU=0 的随机对照框。"""
+    """Random control boxes, each the size of a GT box with IoU=0."""
     rng = random.Random(int(hashlib.md5(key.encode("utf-8")).hexdigest()[:12], 16))
     exp = expanded_boxes(boxes, margin=10)
     out = []
@@ -325,15 +325,15 @@ def random_boxes(boxes: list, key: str, size: int = 512) -> list:
             if ok:
                 placed = list(r)
                 break
-        if placed:  # 500 次未放下则跳过该框（极端大框）
+        if placed:  # skip the box after 500 failed placements (very large boxes)
             out.append(placed)
     return out
 
 
-# ---------------------------------------------------------------- S4 网格
+# ---------------------------------------------------------------- S4 grid
 
 def grid_cell(boxes: list, n: int = 3, size: int = 512) -> str:
-    """最大 GT 框中心所在格子，标签如 B2。"""
+    """Cell containing the centre of the largest GT box, labelled e.g. B2."""
     b = max(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
     cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
     row = min(int(cy / (size / n)), n - 1)
@@ -351,7 +351,7 @@ def s4_question() -> str:
             "(e.g., B2).\nOptions:\n" + "\n".join(f"{o}." for o in S4_GRID_OPTIONS))
 
 
-# ---------------------------------------------------------------- 主流程
+# ---------------------------------------------------------------- main
 
 def load_source(data_root: Path) -> dict:
     by_task = {t: [] for t in TASKS}
@@ -414,7 +414,7 @@ def main():
     by_task = load_source(args.data_root)
     s0 = sample_s0(by_task, args.n_per_task)
     counts = {"S0-main": {t: sum(1 for r in s0 if r["Task"] == t) for t in TASKS}}
-    print("S0 抽样:", counts["S0-main"])
+    print("S0 sample:", counts["S0-main"])
 
     manifest = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
@@ -423,11 +423,11 @@ def main():
         "sampling_seed": SAMPLING_SEED,
         "build_seed": SEED,
         "schema_additions": {
-            "pair_id": "原数据集 ID，跨子集配对键",
-            "subset": "子集标签",
-            "image_root": "source=相对 data_root / subset=相对本子集目录 / none=无图",
-            "Options/AnswerLetter": "S3-P2 MCQ 字段（letter→value→display）",
-            "grid_answer": "S4 的 GT 格子标签",
+            "pair_id": "original dataset ID, the pairing key across subsets",
+            "subset": "subset label",
+            "image_root": "source = relative to data_root / subset = relative to this subset directory / none = no image",
+            "Options/AnswerLetter": "S3-P2 MCQ fields (letter→value→display)",
+            "grid_answer": "GT cell label of S4",
         },
         "subsets": {},
     }
@@ -441,12 +441,12 @@ def main():
             "by_task": dict(sorted(Counter(r["Task"] for r in records).items())),
             "note": note,
         }
-        print(f"{name}: {len(records)} 条 -> {args.out / name}")
+        print(f"{name}: {len(records)} items -> {args.out / name}")
 
     # S0
-    emit("S0-main", [tag_record(r, "S0", "source") for r in s0], "主验证集 n=%d/任务" % args.n_per_task)
+    emit("S0-main", [tag_record(r, "S0", "source") for r in s0], "main validation set n=%d/task" % args.n_per_task)
 
-    # S1（仅 T2）
+    # S1 (T2 only)
     t2 = [r for r in s0 if r["Task"] == "T2"]
     lesion_recs, random_recs = [], []
     for r in t2:
@@ -454,13 +454,13 @@ def main():
         img = Image.open(src_img).convert("L")
         gt_boxes = r["Grounding"]["boxes"]
         exp = expanded_boxes(gt_boxes)
-        # 病灶遮挡
+        # lesion occlusion
         im1 = occlude(img.copy(), exp)
         p1 = args.out / "S1-occlude-lesion" / "images" / "T2" / f"{r['ID']}__S1-occlude-lesion.jpg"
         p1.parent.mkdir(parents=True, exist_ok=True)
         im1.save(p1, quality=95)
         lesion_recs.append(tag_record(r, "S1-occlude-lesion", "subset", Image="images/T2/" + p1.name))
-        # 随机对照遮挡
+        # random control occlusion
         rb = random_boxes(gt_boxes, r["ID"])
         if rb:
             im2 = occlude(img.copy(), rb)
@@ -469,21 +469,21 @@ def main():
             im2.save(p2, quality=95)
             random_recs.append(tag_record(r, "S1-occlude-random", "subset", Image="images/T2/" + p2.name,
                                            random_boxes=rb))
-    emit("S1-occlude-lesion", lesion_recs, "T2 病灶遮挡：GT框+5px，20px环带中值填充，σ=3羽化")
-    emit("S1-occlude-random", random_recs, "T2 随机对照：同尺寸、IoU=0（random_boxes 字段记录位置）")
+    emit("S1-occlude-lesion", lesion_recs, "T2 lesion occlusion: GT box +5 px, median fill from a 20 px ring, σ=3 feathering")
+    emit("S1-occlude-random", random_recs, "T2 random control: same size, IoU=0 (positions in the random_boxes field)")
 
-    # S2 纯文本
+    # S2 text only
     emit("S2-textonly", [tag_record(r, "S2-textonly", "none", Image=None) for r in s0],
-         "纯文本地板：去图，题干原样（T3 码表与 T6 性别按计划保留）")
+         "text-only floor: image removed, question unchanged (T3 code list and T6 sex kept by design)")
 
-    # S3-P1 改写
+    # S3-P1 paraphrase
     p1_recs = []
     for r in s0:
         rec = tag_record(r, "S3-P1-paraphrase", "source")
         rec["orig_question"] = r["Question"]
         rec["Question"] = paraphrase(rec)
         p1_recs.append(rec)
-    emit("S3-P1-paraphrase", p1_recs, "题干改写（首句模板替换，定义块保留；orig_question 留档）")
+    emit("S3-P1-paraphrase", p1_recs, "question paraphrase (first sentence replaced by a template, definition block kept; orig_question retained)")
 
     # S3-P2 MCQ
     mcq_recs = []
@@ -498,9 +498,9 @@ def main():
         rec["orig_question"] = r["Question"]
         rec["Question"] = q
         mcq_recs.append(rec)
-    emit("S3-P2-mcq", mcq_recs, "MCQ化：T1/T4/T5/T6，干扰项=GT邻域；AnswerLetter 为 GT 字母")
+    emit("S3-P2-mcq", mcq_recs, "multiple choice: T1/T4/T5/T6, distractors = GT neighbourhood; AnswerLetter is the GT letter")
 
-    # S3-P3 上下文注入
+    # S3-P3 context injection
     p3_recs = []
     for r in s0:
         ctx = P3_CONTEXT[stable_pick(r["ID"], len(P3_CONTEXT))]
@@ -509,9 +509,9 @@ def main():
         rec["Question"] = ctx + "\n" + r["Question"]
         rec["injected_context"] = ctx
         p3_recs.append(rec)
-    emit("S3-P3-context", p3_recs, "题干前注入1句无关临床背景")
+    emit("S3-P3-context", p3_recs, "one irrelevant clinical sentence injected before the question")
 
-    # S4 网格
+    # S4 grid
     s4_recs = []
     for r in t2:
         cell = grid_cell(r["Grounding"]["boxes"])
@@ -519,7 +519,7 @@ def main():
         rec["orig_question"] = r["Question"]
         rec["Question"] = s4_question()
         s4_recs.append(rec)
-    emit("S4-grid", s4_recs, "3×3网格锚定：GT=最大GT框中心所在格，9选1")
+    emit("S4-grid", s4_recs, "3×3 grid anchoring: GT = cell containing the centre of the largest GT box, 1 of 9")
 
     (args.out / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

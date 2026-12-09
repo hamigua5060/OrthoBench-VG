@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-T3 协议修正实验：MCQ 化（检验开放题答案塌缩是否被选项形式打破）。
+T3 protocol check: multiple-choice version (does the option format break the answer collapse of the open question?).
 
-设计（每题 4 选项，确定性）：
-  A. GT 组合（正确答案）
-  B. 模型先验组合 "23r-m/2.1;23u-e/7"（七列中 qwen 系 100%/97% 的塌缩答案）——每题必含，
-     作为"先验探针"：若模型在该选项在场时仍选它而非 GT，证明其不看图。
-  C/D. GT 的确定性变异干扰项（严重度±1 / 子型字母互换 m↔e / 段别 22↔23 / 去掉第二码），
-     去重后补足 4 个不同选项。
-字段: pair_id/subset/image_root/Options/AnswerLetter/prior_letter（先验探针字母）。
-输出: derived/subsets/T3-mcq/annotations.jsonl (750 条) + 附加 manifest 说明。
+Design (4 options per item, deterministic):
+  A. the GT combination (correct answer)
+  B. the prior combination "23r-m/2.1;23u-e/7" (the collapsed answer of the qwen columns, 100%/97%), included in every item
+     as a prior probe: if a model picks it over the GT while both are offered, it is not using the image.
+  C/D. deterministic GT variants as distractors (severity ±1 / subtype letter swap m↔e / segment 22↔23 / drop the second code),
+     de-duplicated and topped up to 4 distinct options.
+Fields: pair_id/subset/image_root/Options/AnswerLetter/prior_letter (letter of the prior probe).
+Output: derived/subsets/T3-mcq/annotations.jsonl (750 items) + a manifest entry.
 """
 import json
 import re
@@ -30,10 +30,10 @@ def norm(s):
 
 
 def mutate(combo):
-    """GT 组合的确定性变异，生成干扰项候选。"""
+    """Deterministic variants of the GT combination as distractor candidates."""
     outs = []
     codes = [c.strip() for c in combo.split(";")]
-    # 1) 严重度 +1 / -1（对每码）
+    # 1) severity +1 / -1 (for each code)
     for i, c in enumerate(codes):
         m = re.match(r"^(\d{2}[ru]?-[a-z]/)(\d)(?:\.(\d))?$", c)
         if m:
@@ -42,15 +42,15 @@ def mutate(combo):
                 if 1 <= sev <= 9:
                     c2 = f"{m.group(1)}{sev}" + (f".{m.group(3)}" if m.group(3) else "")
                     outs.append(";".join(codes[:i] + [c2] + codes[i + 1:]))
-    # 2) 子型字母互换 m<->e
+    # 2) subtype letter swap m<->e
     c0 = re.sub(r"([/\-])m/", r"\1e/", combo)
     if c0 != combo:
         outs.append(c0)
-    # 3) 段别互换 22<->23
+    # 3) segment swap 22<->23
     c1 = combo.replace("22", "23", 1) if combo.startswith("22") else combo.replace("23", "22", 1)
     if c1 != combo:
         outs.append(c1)
-    # 4) 去掉第二码（多码时）
+    # 4) drop the second code (multi-code items)
     if len(codes) > 1:
         outs.append(codes[0])
     return outs
@@ -72,14 +72,14 @@ def build():
                 opts.append(c)
             if len(opts) == 4:
                 break
-        # 兜底: 仍不足 4 时用 GT 众数/其他常见组合补
+        # fallback: if still fewer than 4, top up with the modal GT / other common combinations
         for filler in ["23r-e/1", "23u-m/2.1", "23r-m/3.1;23u-e/1", "22r-d/1.1"]:
             if len(opts) >= 4:
                 break
             if norm(filler) not in opts:
                 opts.append(norm(filler))
         assert len(opts) == 4 and gt in opts and prior in opts, r["ID"]
-        # 确定性打乱（按 ID 哈希, 与 build_subsets_v3.shuffled 一致的种子方式）
+        # deterministic shuffle (by ID hash, same seeding as build_subsets_v3.shuffled)
         import hashlib
         import random
         rng = random.Random(int(hashlib.md5((r["ID"] + "t3mcq").encode()).hexdigest()[:12], 16))
@@ -89,7 +89,7 @@ def build():
         ans_letter = next(o["letter"] for o in options if o["value"] == gt)
         prior_letter = next(o["letter"] for o in options if o["value"] == prior)
         rec = dict(r)
-        # 题干改造: 移除开放题输出格式指令, 附加选项块
+        # question rewrite: remove the open-question output instruction and append the option block
         q = r["Question"].replace('- Output the codes separated by "; " — codes only, no explanation.', "").rstrip()
         opt_lines = "\n".join(f"{o['letter']}. {o['display']}" for o in options)
         rec["Question"] = f"{q}\n\nOptions:\n{opt_lines}\nAnswer with the option letter only."
@@ -103,13 +103,17 @@ def build():
     with (OUT / "annotations.jsonl").open("w", encoding="utf-8", newline="\n") as f:
         for r in out:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    # 位置均衡检查
+    # position balance check
     from collections import Counter
     dist = Counter(r["AnswerLetter"] for r in out)
     pdist = Counter(r["prior_letter"] for r in out)
-    print(f"T3-mcq 生成 {len(out)} 条; GT字母分布 {dict(sorted(dist.items()))}; 先验字母分布 {dict(sorted(pdist.items()))}")
-    print(f"先验==GT(单码即先验本身)的题数: {sum(1 for r in out if r['AnswerLetter']==r['prior_letter'])}")
+    print(f"T3-mcq: {len(out)} items; GT letter distribution {dict(sorted(dist.items()))}; prior letter distribution {dict(sorted(pdist.items()))}")
+    print(f"items where prior == GT (the GT is the prior itself): {sum(1 for r in out if r['AnswerLetter']==r['prior_letter'])}")
 
 
 if __name__ == "__main__":
+    import sys
+    if any(a in ("-h", "--help") for a in sys.argv[1:]):
+        print(__doc__)
+        raise SystemExit(0)
     build()

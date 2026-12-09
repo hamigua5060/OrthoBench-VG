@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""DGM 技能进化用的分组切分：evolve-dev / evolve-val / held-out test。
+"""Grouped split for DGM skill evolution: evolve-dev / evolve-val / held-out test.
 
-按患者/检查分组，组不跨集（lite 里的同一患者不能既在 dev 又在 test）。
-分配由 group key 的 sha256 决定，与任何模型结果无关，因此可在跑之前冻结进预设协议。
+Items are grouped by patient / study and a group never spans splits (one patient cannot be in both dev and test).
+Assignment is set by the sha256 of the group key and is independent of any model result, so it was frozen in the pre-specified protocol before any run.
 
-用法:
-  python make_split_dgm.py --dry-run     # 只看分布
-  python make_split_dgm.py               # 写 splits_dgm/
+Usage:
+  python make_split_dgm.py --dry-run     # show the distribution only
+  python make_split_dgm.py               # write splits_dgm/
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ import paths
 DEFAULT_LITE = paths.LITE
 OUT_DIR = paths.DGM / "splits_dgm"
 
-# 目标占比：dev 600 / val 900 / test 3,131（lite 4,631）
+# target sizes: dev 600 / val 900 / test 3,131 (lite 4,631)
 DEV_FRAC = 600 / 4631
 VAL_FRAC = 900 / 4631
 BUCKETS = 100_000
@@ -38,7 +38,7 @@ RE_LEADING_DIGITS = re.compile(r"(\d{5,})")
 
 
 def group_key(rec: dict) -> str:
-    """返回 (数据集, 患者/检查标识)。同一组的行必须整体进同一个 split。"""
+    """Return (dataset, patient/study key). All rows of a group must go to the same split."""
     ds = rec.get("Dataset", "unknown")
     src = rec.get("Source") or {}
 
@@ -52,7 +52,7 @@ def group_key(rec: dict) -> str:
 
     elif ds == "GRAZPEDWRI-DX":
         entry = src.get("entry", "")
-        # 形如 5072_0507304147_02_WRI-L1_M014.png：前两段唯一标识一次检查
+        # e.g. 5072_0507304147_02_WRI-L1_M014.png: the first two fields identify one study
         parts = entry.split("_")
         if len(parts) >= 2:
             return f"GRAZPEDWRI::{parts[0]}_{parts[1]}"
@@ -77,7 +77,7 @@ def group_key(rec: dict) -> str:
         stem = p.rsplit("\\", 1)[-1].rsplit("/", 1)[-1].rsplit(".", 1)[0]
         return f"RSNA::{stem}"
 
-    # 兜底：整条路径当组，保证绝不跨集
+    # fallback: the whole path is the group, so it can never span splits
     return f"{ds}::{src.get('path') or src.get('entry') or rec.get('ID')}"
 
 
@@ -102,10 +102,10 @@ def main() -> int:
 
     ann = Path(args.lite) / "annotations.jsonl"
     if not ann.exists():
-        sys.exit(f"找不到 {ann}")
+        sys.exit(f"not found: {ann}")
 
     rows = [json.loads(line) for line in ann.open(encoding="utf-8") if line.strip()]
-    print(f"读入 {len(rows)} 条")
+    print(f"read {len(rows)} items")
 
     per_split: dict[str, list[dict]] = collections.defaultdict(list)
     group_to_split: dict[str, str] = {}
@@ -121,13 +121,13 @@ def main() -> int:
         per_split[s].append(r)
 
     task_order = ["T1", "T2", "T3", "T4", "T5", "T6"]
-    print(f"\n组数 {len(group_to_split)}；跨集冲突 {leaked}（应为 0）")
+    print(f"\ngroups {len(group_to_split)}; cross-split conflicts {leaked} (should be 0)")
 
-    print("\n=== 总量 ===")
+    print("\n=== totals ===")
     for s in ("dev", "val", "test"):
-        print(f"{s:5s} {len(per_split[s]):5d} 条")
+        print(f"{s:5s} {len(per_split[s]):5d} items")
 
-    print("\n=== 每任务分布（条数 / 该任务占比）===")
+    print("\n=== per task (items / share of the task) ===")
     header = f"{'task':6s} " + " ".join(f"{s:>18s}" for s in ("dev", "val", "test"))
     print(header)
     task_tot = collections.Counter(r["Task"] for r in rows)
@@ -138,7 +138,7 @@ def main() -> int:
             cells.append(f"{n:5d} ({n / task_tot[t]:5.1%})")
         print(f"{t:6s} " + " ".join(f"{c:>18s}" for c in cells))
 
-    print("\n=== 每数据集分布 ===")
+    print("\n=== per dataset ===")
     ds_tot = collections.Counter(r["Dataset"] for r in rows)
     ds_split = collections.defaultdict(collections.Counter)
     for s, rs in per_split.items():
@@ -150,19 +150,19 @@ def main() -> int:
             f"{ds:28s} n={n:5d}  dev={c['dev']:4d} val={c['val']:4d} test={c['test']:4d}"
         )
 
-    # 泄漏自检：任何组只能出现在一个 split
+    # leakage check: every group may appear in one split only
     seen = collections.defaultdict(set)
     for s, rs in per_split.items():
         for r in rs:
             seen[group_key(r)].add(s)
     multi = [g for g, ss in seen.items() if len(ss) > 1]
-    print(f"\n泄漏自检：跨 split 的组 {len(multi)} 个（必须为 0）")
+    print(f"\nleakage check: {len(multi)} groups span splits (must be 0)")
     if multi:
-        print("  例:", multi[:5])
+        print("  e.g.:", multi[:5])
         return 1
 
     if args.dry_run:
-        print("\n(--dry-run，未写文件)")
+        print("\n(--dry-run, no files written)")
         return 0
 
     OUT_DIR.mkdir(exist_ok=True)
@@ -187,11 +187,11 @@ def main() -> int:
             "sha256": h,
             "n_groups": len({group_key(r) for r in per_split[s]}),
         }
-        print(f"写出 {p}  n={len(per_split[s])}  sha256={h[:16]}…")
+        print(f"wrote {p}  n={len(per_split[s])}  sha256={h[:16]}…")
 
     mp = OUT_DIR / "split_manifest.json"
     mp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"写出 {mp}")
+    print(f"wrote {mp}")
     return 0
 
 

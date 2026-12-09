@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-IIU 剖面分析（idea1）：配对扰动臂 vs 完好臂（lite-base 已有记录）。
+IIU profile analysis: paired perturbation arm vs intact arm (the existing lite-base records).
 
-每 模型 × 臂 × 任务 输出：
-  - 二值任务(T1/T4/T5-count/S4)：完好正确率 p_i、臂正确率 p_a、IIU=p_i-p_a、
-    归一化 IIU=(p_i-p_a)/(1-p_a)、配对 McNemar 精确检验
-  - T3：set-F1(逐条均值)、exact_set 率、塌缩份额(众数答案占比)、翻转率
-  - T2：pooled micro-F1@0.5、matched-IoU 均值、翻转率(预测框数或框集变化)
-  - T6：MAE、预测中位数、|Δanchor|=|中位数差|、带内率变化、配对 Wilcoxon(abs_err)
-  - 全部任务：答案翻转率(逐条 parsed_answer 串化比较) + Wilson 95% CI
-  - 检验族(任务×臂)内 Holm 校正
+Output for each model × arm × task:
+  - binary tasks (T1/T4/T5-count/S4): intact accuracy p_i, arm accuracy p_a, IIU=p_i-p_a,
+    normalised IIU=(p_i-p_a)/(1-p_a), paired exact McNemar test
+  - T3: set-F1 (mean over items), exact_set rate, collapse share (modal-answer share), flip rate
+  - T2: pooled micro-F1@0.5, mean matched IoU, flip rate (change in number or set of predicted boxes)
+  - T6: MAE, median prediction, |Δanchor| = |difference of medians|, change in in-band rate, paired Wilcoxon (abs_err)
+  - all tasks: answer flip rate (per-item comparison of serialised parsed_answer) + Wilson 95% CI
+  - Holm correction within each test family (task × arm)
 
-用法：
+Usage:
   python make_iiu.py --model qwen3-vl-flash --arm S2-textonly
-  python make_iiu.py --all            # 所有模型 × 所有已有臂记录
-输出：derived/stats/iiu_<model>_<arm>.{json,md}，--all 时另出汇总 derived/stats/iiu_summary.md
+  python make_iiu.py --all            # all models × all arms with records
+Output: derived/stats/iiu_<model>_<arm>.{json,md}; with --all also the summary derived/stats/iiu_summary.md
 """
 import argparse
 import json
@@ -31,7 +31,7 @@ import paths
 RUNS = paths.RUNS
 OUT = paths.STATS
 
-MODELS = {  # 目录名 -> 论文名
+MODELS = {  # directory name -> name in the paper
     "qwen3-vl-flash": "qwen3-vl-flash", "qwen3-vl-plus": "qwen3-vl-plus",
     "glm-4.6v": "GLM-4.6V", "glm-4.5v": "GLM-4.5V",
     "ernie-4.5-turbo-vl": "ERNIE-4.5-Turbo-VL", "deepseek-flash": "DeepSeek-V4.1-Flash",
@@ -54,7 +54,7 @@ def load_jsonl(p: Path) -> list:
 
 
 def sval(v):
-    """parsed_answer 串化（列表/字典稳定串化）。"""
+    """Serialise parsed_answer (stable for lists and dicts)."""
     return json.dumps(v, ensure_ascii=False, sort_keys=True) if isinstance(v, (list, dict)) else str(v)
 
 
@@ -66,7 +66,7 @@ def wilson(k, n):
 
 
 def kl_div(pa: Counter, pb: Counter) -> float | None:
-    """对称化 KL(Jensen-Shannon 距离的 KL 版)：对两个经验分布求平均分布上的对称 KL。"""
+    """Symmetrised KL (KL form of the Jensen-Shannon distance) of two empirical distributions against their average."""
     supp = set(pa) | set(pb)
     na, nb = sum(pa.values()), sum(pb.values())
     if not na or not nb:
@@ -87,13 +87,13 @@ def qwk(pairs):
 
 
 def analyse_pair(intact: list, arm: list, arm_name: str) -> dict:
-    """intact/arm 均为同一 task 的记录列表，按 pair_id<->id 配对。"""
+    """intact and arm are record lists of one task, paired by pair_id <-> id."""
     if arm_name == "S4-grid":
-        # S4 是重格式化的九宫格定位任务（非同格式扰动），与完好臂的框答案不可比：
-        # 只报网格准确率 + 单元格分布，不计算 IIU/翻转率
+        # S4 is a reformatted nine-cell localisation task (not a same-format perturbation) and cannot be compared with the intact box answers:
+        # report grid accuracy and the cell distribution only, no IIU / flip rate
         ok = [r for r in arm if r.get("score") and "exact" in r["score"]]
         d = {"arm": arm_name, "n_paired": len(ok),
-             "note": "S4 为重格式化任务（9 选 1 格），无同格式完好臂对照，不计算 IIU/翻转率"}
+             "note": "S4 is a reformatted task (1 of 9 cells) without a same-format intact arm; IIU and flip rate are not computed"}
         if ok:
             k = sum(r["score"]["exact"] for r in ok)
             d["grid_acc"] = round(k / len(ok), 4)
@@ -114,7 +114,7 @@ def analyse_pair(intact: list, arm: list, arm_name: str) -> dict:
     iv = [ia[k] for k in keys]
     av = [aa[k] for k in keys]
 
-    # 翻转率（逐条答案比较；T2 比较框数与框集串化）
+    # flip rate (per-item answer comparison; T2 compares box counts and serialised box sets)
     if t == "T2":
         flip = sum(1 for i, a in zip(iv, av)
                    if sval(i["parsed_answer"]) != sval(a["parsed_answer"]))
@@ -132,7 +132,7 @@ def analyse_pair(intact: list, arm: list, arm_name: str) -> dict:
             return int(bool(sc["exact_set"]))
         return None
 
-    if t in ("T1", "T4", "T5"):  # 二值正确率任务（T5 含 level 题：score.exact 同样存在）
+    if t in ("T1", "T4", "T5"):  # binary-accuracy tasks (T5 level items also have score.exact)
         ki, ka = sum(exact(i) or 0 for i in iv), sum(exact(a) or 0 for a in av)
         ni = sum(1 for i in iv if exact(i) is not None)
         na_ = sum(1 for a in av if exact(a) is not None)
@@ -141,7 +141,7 @@ def analyse_pair(intact: list, arm: list, arm_name: str) -> dict:
                   "iiu": round(pi - pa, 4)})
         if pa < 1:
             d["iiu_norm"] = round((pi - pa) / (1 - pa), 4)
-        # McNemar（配对二值，仅两臂都可判分的条目）
+        # McNemar (paired binary; only items scored in both arms)
         both = [(exact(i), exact(a)) for i, a in zip(iv, av) if exact(i) is not None and exact(a) is not None]
         b = sum(1 for x, y in both if x and not y)
         c = sum(1 for x, y in both if y and not x)
@@ -154,7 +154,7 @@ def analyse_pair(intact: list, arm: list, arm_name: str) -> dict:
         if t == "T5":
             d["kl_sym"] = round(v, 5) if (v := kl_div(Counter(sval(i["parsed_answer"]) for i in iv),
                                                       Counter(sval(a["parsed_answer"]) for a in av))) is not None else None
-            # POR 差
+            # POR difference
             def por(recs):
                 el = [r for r in recs if isinstance(r.get("parsed_answer"), int)
                       and int(r["gt_answer"]) <= 20]
@@ -267,20 +267,20 @@ def run(model: str, arm: str) -> dict | None:
 
 def fmt(res: dict) -> str:
     L = [f"## {res['model']} × {res['arm']}"]
-    L.append("| task | n | 完好 | 臂 | IIU | 归一IIU | 翻转率[CI] | 附带 |")
+    L.append("| task | n | intact | arm | IIU | normalised IIU | flip rate [CI] | extra |")
     L.append("|---|---|---|---|---|---|---|---|")
     for t, d in res["by_task"].items():
         extra = []
         if "grid_acc" in d:
-            L.append(f"| {t} | {d['n_paired']} | — | 网格准确率 {d['grid_acc']} {d['grid_acc_ci']} | "
-                     f"重格式化任务 | — | — | top 格: {d.get('cell_dist_top')} |")
+            L.append(f"| {t} | {d['n_paired']} | — | grid accuracy {d['grid_acc']} {d['grid_acc_ci']} | "
+                     f"reformatted task | — | — | top cells: {d.get('cell_dist_top')} |")
             continue
         if "iiu" in d:
             extra.append(f"McNemar p={d['mcnemar']['p_value']}")
         if "qwk_arm" in d:
             extra.append(f"QWK {d['qwk_intact']}→{d['qwk_arm']}")
         if "setf1_arm" in d:
-            extra.append(f"setF1 {d['setf1_intact']}→{d['setf1_arm']}; 塌缩 {d['collapse_intact'][1]}→{d['collapse_arm'][1]}")
+            extra.append(f"setF1 {d['setf1_intact']}→{d['setf1_arm']}; collapse {d['collapse_intact'][1]}→{d['collapse_arm'][1]}")
         if "microf1_arm" in d:
             extra.append(f"mF1 {d['microf1_intact']}→{d['microf1_arm']}; mIoU {d['matched_iou_intact']}→{d['matched_iou_arm']}")
         if "abs_danchor" in d:
@@ -292,12 +292,12 @@ def fmt(res: dict) -> str:
         pi = d.get("p_intact", d.get("setf1_intact", d.get("microf1_intact", d.get("mae_intact", ""))))
         pa = d.get("p_arm", d.get("setf1_arm", d.get("microf1_arm", d.get("mae_arm", ""))))
         fr = d.get("flip_rate")
-        frs = f"{fr} {d['flip_ci']}" if fr is not None else "—（无可解析配对）"
+        frs = f"{fr} {d['flip_ci']}" if fr is not None else "— (no parseable pairs)"
         L.append(f"| {t} | {d['n_paired']} | {pi} | {pa} | {d.get('iiu', '')} | {d.get('iiu_norm', '')} | "
                  f"{frs} | {'; '.join(extra)} |")
     if "tests_holm" in res:
         L.append("")
-        L.append("Holm 校正后检验：")
+        L.append("Tests after Holm correction:")
         for name, tv in res["tests_holm"].items():
             L.append(f"- {name}: p_raw={tv['p_raw']} → p_holm={tv['p_holm']}")
     return "\n".join(L)
@@ -310,14 +310,14 @@ def main():
         except Exception:
             pass
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default=None, help="records/ 下的目录名（如 qwen3-vl-flash）")
+    ap.add_argument("--model", default=None, help="directory name under records/ (e.g. qwen3-vl-flash)")
     ap.add_argument("--arm", default=None, choices=ARMS)
     ap.add_argument("--all", action="store_true")
     args = ap.parse_args()
     OUT.mkdir(exist_ok=True)
     if args.all:
         found = 0
-        lines = ["# IIU 剖面汇总（全部模型 × 已有臂记录）", ""]
+        lines = ["# IIU profile summary (all models × arms with records)", ""]
         for m in MODELS:
             for a in ARMS:
                 r = run(m, a)
@@ -327,15 +327,15 @@ def main():
                 (OUT / f"iiu_{m}_{a}.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
                 lines.append(fmt(r))
                 lines.append("")
-        lines.insert(1, f"共 {found} 个 模型×臂 组合。完好臂 = OrthoBench-VG-lite-base（既有记录，零新增调用）。")
+        lines.insert(1, f"{found} model × arm combinations. Intact arm = OrthoBench-VG-lite-base (existing records, no new calls).")
         (OUT / "iiu_summary.md").write_text("\n".join(lines), encoding="utf-8")
-        print(f"完成 {found} 组 -> {OUT / 'iiu_summary.md'}")
+        print(f"done, {found} combinations -> {OUT / 'iiu_summary.md'}")
         return
     if not args.model or not args.arm:
-        sys.exit("需要 --model + --arm，或 --all")
+        sys.exit("need --model and --arm, or --all")
     r = run(args.model, args.arm)
     if r is None:
-        sys.exit("记录缺失：检查 records/<model>/records/ 下完好臂与该臂的 jsonl 是否存在")
+        sys.exit("records missing: check that records/<model>/records/ holds the intact-arm and the arm jsonl files")
     (OUT / f"iiu_{args.model}_{args.arm}.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     print(fmt(r))
 

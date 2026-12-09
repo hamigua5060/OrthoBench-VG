@@ -87,7 +87,7 @@
         "z_p05": 0.0464,
         "z_p95": 0.1863
       },
-      "_verdict": "先验捷径为主（ΔS2/Δintact=0.50）",
+      "_verdict": "prior shortcut dominant (ΔS2/Δintact=0.50)",
       "_occlusion_gap": 0.0
     },
     "glm-4.6v": {
@@ -189,7 +189,7 @@
         "z_p05": -0.0543,
         "z_p95": 0.0777
       },
-      "_verdict": "先验捷径为主（ΔS2/Δintact=11.94）",
+      "_verdict": "prior shortcut dominant (ΔS2/Δintact=11.94)",
       "_occlusion_gap": 0.117
     }
   }

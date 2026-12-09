@@ -1,8 +1,8 @@
-# 机制诊断（预设协议 §6）
+# Mechanism diagnosis (pre-specified protocol)
 
-技能 `gen3_c1`
+Skill `gen3_c1`
 
-| 模型 | 臂 | n | Δz | p05 |
+| Model | Arm | n | Δz | p05 |
 |---|---|---|---|---|
 | qwen3-vl-plus | S2 | 468 | +0.0591 | -0.0003 |
 | qwen3-vl-plus | S1_lesion | 73 | +0.0000 | -0.1934 |
@@ -14,9 +14,9 @@
 | glm-4.6v | T3_MCQ | 300 | -0.0583 | -0.1320 |
 | glm-4.6v | S4_grid | 73 | +0.0440 | -0.1579 |
 
-## H3 判决
+## H3 verdict
 
-| 模型 | Δintact | ΔS2 | 遮挡落差 | 判决 |
+| Model | Δintact | ΔS2 | Occlusion drop | Verdict |
 |---|---|---|---|---|
-| qwen3-vl-plus | 0.1176 | 0.0591 | 0.0 | 先验捷径为主（ΔS2/Δintact=0.50） |
-| glm-4.6v | 0.0106 | 0.1266 | 0.117 | 先验捷径为主（ΔS2/Δintact=11.94） |
+| qwen3-vl-plus | 0.1176 | 0.0591 | 0.0 | prior shortcut dominant (ΔS2/Δintact=0.50) |
+| glm-4.6v | 0.0106 | 0.1266 | 0.117 | prior shortcut dominant (ΔS2/Δintact=11.94) |

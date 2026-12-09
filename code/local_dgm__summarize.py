@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""汇总本地各模型的基线/技能记录为六任务指标。"""
+"""Summarise the baseline and skill records of each local model as six-task metrics."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import paths
 
 
 def qwk(pairs):
-    """二次加权 kappa（与正文同口径）。"""
+    """Quadratic weighted kappa (as defined in the paper)."""
     if not pairs:
         return None
     cats = sorted({g for g, _ in pairs} | {p for _, p in pairs})

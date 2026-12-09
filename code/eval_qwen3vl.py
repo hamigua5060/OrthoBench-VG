@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-OrthoBench-VG T1-T6 评测：Qwen3-VL-Flash (阿里云百炼 DashScope 兼容模式)
+OrthoBench-VG T1-T6 evaluation: Qwen3-VL-Flash (Alibaba Cloud DashScope, OpenAI-compatible mode)
 
-用法:
-  python eval_qwen3vl.py --limit-per-task 2          # 小批量试跑
-  python eval_qwen3vl.py --limit-per-task 50         # 全量 300 条(已完成的自动跳过)
+Usage:
+  python eval_qwen3vl.py --limit-per-task 2          # small trial run
+  python eval_qwen3vl.py --limit-per-task 50         # all 300 items (finished items are skipped)
 
-产出(out_dir 下):
-  sample_ids.json        固定种子抽样的 ID 清单
-  records/*.jsonl        逐条记录: 问题/GT/模型原始回复/解析/得分/耗时/token
-  summary.json           机器可读汇总
-  report.md              人读报告
-  run_*.log              运行日志
+Outputs (under out_dir):
+  sample_ids.json        IDs sampled with the fixed seed
+  records/*.jsonl        per-item records: question / GT / raw model reply / parsed answer / score / latency / tokens
+  summary.json           machine-readable summary
+  report.md              human-readable report
+  run_*.log              run logs
 """
 import argparse
 import base64
@@ -31,20 +31,20 @@ import paths
 
 from openai import OpenAI
 
-ROOT = paths.LEGACY_DATA / "OrthoBench-VG-unified"  # v1 已归档; v3 管线用 eval_v3.py + derived/subsets/manifest.json 的 data_root
+ROOT = paths.LEGACY_DATA / "OrthoBench-VG-unified"  # v1 data set; the v3 pipeline uses eval_v3.py and the data_root of derived/subsets/manifest.json
 SEED = 20260817
 TASKS = ["T1", "T2", "T3", "T4", "T5", "T6"]
 MAX_ATTEMPTS = 5
 WORKERS = 12
 
-# API Key: 环境变量优先, 其次同目录 api_key.local.txt(勿提交/勿分享)
+# API key: environment variable first, then api_key.local.txt in this folder (never commit or share it)
 _KEY_FILE = Path(__file__).parent / "api_key.local.txt"
 API_KEY = os.environ.get("DASHSCOPE_API_KEY") or (_KEY_FILE.read_text(encoding="utf-8").strip() if _KEY_FILE.exists() else "")
 
 BASE_URL = os.environ.get("QWEN_BASE_URL", "https://dashscope.aliyuncs.com/compatible-mode/v1")
-MODEL = os.environ.get("QWEN_MODEL", "qwen3-vl-flash")  # 本地部署时指向本地模型名
+MODEL = os.environ.get("QWEN_MODEL", "qwen3-vl-flash")  # set to the local model name when self-hosting
 
-# 思考模式运行配置(本次全量口径)
+# run settings for thinking mode (full-run definition)
 RUN_PARAMS = {
     "enable_thinking": True,
     "temperature": 0.6,
@@ -52,15 +52,15 @@ RUN_PARAMS = {
     "max_tokens": 8192,
     "seed": SEED,
 }
-PARSER_VERSION = "v3"  # v3: answer标记优先 + 结论句首提 + grade跨词匹配; v2: 结论处抽取; v1: 首次出现
+PARSER_VERSION = "v3"  # v3: answer marker first + conclusion sentence + grade matched across words; v2: taken from the conclusion; v1: first occurrence
 
 log = logging.getLogger("eval")
 
-# ---------------------------------------------------------------- 抽样
+# ---------------------------------------------------------------- sampling
 
 def load_and_sample(limit_per_task: int) -> list[dict]:
-    """每任务固定种子洗牌取前 N。T5 按 answer_type 分层(计数类保证 ≥30% 配额),
-    分层内同样前缀一致, 小批量试跑样本是全量样本的子集。"""
+    """Shuffle each task with the fixed seed and take the first N. T5 is stratified by answer_type (count items get a ≥30% quota);
+    prefixes stay stable within strata, so a small trial sample is a subset of the full sample."""
     by_task = {t: [] for t in TASKS}
     with open(ROOT / "annotations.jsonl", encoding="utf-8") as f:
         for line in f:
@@ -69,7 +69,7 @@ def load_and_sample(limit_per_task: int) -> list[dict]:
     sample = []
     for t in TASKS:
         rows = by_task[t]
-        random.Random(SEED).shuffle(rows)  # 每任务独立洗牌, limit 变化时前缀一致
+        random.Random(SEED).shuffle(rows)  # each task is shuffled separately; the prefix is stable when limit changes
         if t == "T5":
             cnt_quota = max(1, round(limit_per_task * 0.3))
             lvl_quota = limit_per_task - cnt_quota
@@ -82,10 +82,10 @@ def load_and_sample(limit_per_task: int) -> list[dict]:
     return sample
 
 
-# ---------------------------------------------------------------- 答案解析
+# ---------------------------------------------------------------- answer parsing
 
 def _from_answer_mark(value_pat: str, text: str):
-    """取最后一个 "answer..." 标记后 80 字符内的 value_pat 命中(模型惯例把结论放 answer 标记处)."""
+    """Match value_pat within 80 characters after the last "answer..." marker (models usually put the conclusion there)."""
     hits = []
     for m in re.finditer(r"answers?\b[^\n]{0,80}", text, re.I):
         v = re.search(value_pat, m.group(0), re.I)
@@ -95,7 +95,7 @@ def _from_answer_mark(value_pat: str, text: str):
 
 
 def _last_verdict_sentence(label_pat: str, text: str):
-    """从后往前找最后一个含标签的句子, 取句内首次出现(备用工具, 当前未启用)."""
+    """Find the last sentence that contains a label and take its first occurrence (fallback helper, currently unused)."""
     sents = re.split(r"(?<=[.!?])\s+|\n+", text)
     for s in reversed(sents):
         m = re.search(label_pat, s, re.I)
@@ -109,7 +109,7 @@ _ABN_MAP = {"abnormal": "abnormal", "abnormality": "abnormal",
 
 
 def parse_normal_abnormal(text: str):
-    # 决策链: answer标记 → 加粗结论 → therefore类结论句(含abnormality词形) → 多数表决(平票取最后)
+    # decision chain: answer marker → bold conclusion → "therefore"-type conclusion (incl. abnormality word forms) → majority vote (ties: last)
     v = _from_answer_mark(r"\b(abnormal|abnormality|normal|normality)\b", text)
     if v:
         return _ABN_MAP[v.lower()]
@@ -137,7 +137,7 @@ def parse_normal_abnormal(text: str):
 
 def parse_boxes(text: str):
     t = text.strip()
-    # 去掉 ```json 代码围栏
+    # strip ```json code fences
     t = re.sub(r"^```[a-zA-Z]*\s*|\s*```$", "", t.strip(), flags=re.M).strip()
     boxes = []
     v = None
@@ -179,8 +179,8 @@ def parse_boxes(text: str):
                 boxes.append(nums[:4])
     if not boxes:
         return []
-    # 坐标系归一: 0-1 小数 → ×512; 其余按 Qwen 0-1000 归一化惯例换算
-    # (实测 98%/86% 的 T2 回复含 >512 坐标值, 可排除绝对像素制)
+    # coordinate normalisation: 0-1 fractions → ×512; otherwise the Qwen 0-1000 convention is assumed
+    # (98%/86% of T2 replies contain coordinates >512, which rules out absolute pixels)
     mx = max(max(b) for b in boxes)
     if mx <= 1.5:
         boxes = [[c * 512 for c in b] for b in boxes]
@@ -192,14 +192,14 @@ def parse_boxes(text: str):
 
 
 AO_PATTERNS = [
-    # GRAZPEDWRI AO 儿科码, 必须带 /严重度: 22r-D/2.1, 23u-E/7, 22-D/1
+    # GRAZPEDWRI paediatric AO codes, always with /severity: 22r-D/2.1, 23u-E/7, 22-D/1
     re.compile(r"\d{2}[ru]?-[a-z]/\d(?:\.\d)?", re.I),
     re.compile(r"\d{2}\.?b\(\.?[a-c]\)", re.I),       # 72B(b), 72B.(b)
     re.compile(r"\d{2,3}\.\d(?:\.\d)?[a-c]\b", re.I),  # 76.2.A, 77.1.1A
 ]
 
 
-# 源标注笔误归一(缺斜杠/严重度截断), 依据 PCCF 码只有 N.N 形严重度
+# normalise typos in the source labels (missing slash / truncated severity); PCCF severities are always of the form N.N
 _CODE_TYPO_MAP = {
     "23u-e7": "23u-e/7", "23u/e/7": "23u-e/7", "23r-m3.1": "23r-m/3.1",
     "23u-m/2": "23u-m/2.1", "22r-d/1": "22r-d/1.1",
@@ -214,8 +214,8 @@ def norm_code(c: str) -> str:
 
 
 def gt_ao_codes(gt: str):
-    """GT 码解析(含笔误归一)。无侧别码(如 23-M/3.1)语义为"未指明侧别",
-    判分时按通配处理(匹配 r 或 u 任一变体), 此处不做展开。"""
+    """Parse GT codes (with typo normalisation). A code without a bone letter (e.g. 23-M/3.1) means "bone not specified"
+    and is treated as a wildcard when scoring (matches the r or u variant); it is not expanded here."""
     return [norm_code(x) for x in re.split(r"[;,]", gt) if norm_code(x)]
 
 
@@ -231,7 +231,7 @@ def parse_ao_codes(text: str):
 
 
 def parse_grade(text: str, hi: int = 4):
-    # 严格 answer 标记(须紧跟:/=且数字在15字符内) → 去列表后最后一个非否定 "grade(≤30词) is/:=as/to N" → 兜底最后一个非否定候选
+    # strict answer marker (followed by : or = with the number within 15 characters) → last non-negated "grade (≤30 words) is/:=as/to N" after removing lists → fallback: last non-negated candidate
     ms = re.findall(r"answers?\s*[:=]\s*[^\n]{0,15}?\b([0-%d])\b(?!\.?\d)(?!-)" % hi, text, re.I)
     if ms:
         return int(ms[-1])
@@ -256,7 +256,7 @@ def parse_grade(text: str, hi: int = 4):
 
 
 def _strip_list_lines(text: str) -> str:
-    """去掉编号/项目符号列表行(解释性枚举), 保留正文段落。"""
+    """Remove numbered / bulleted list lines (explanatory enumerations) and keep prose paragraphs."""
     return "\n".join(ln for ln in text.splitlines()
                      if not re.match(r"\s*(?:\d{1,2}[.)]|[-*•▪]|\(?[a-z][).])\s", ln))
 
@@ -267,8 +267,8 @@ _NUMWORD = {w: i for i, w in enumerate(
 
 
 def parse_count(text: str):
-    # v3.2: ①句尾句点不再阻断数字抽取(原 (?![\d.]) 会误杀 "The answer is 5.") ②支持英文数词
-    # 决策链: answer标记 → 词数 → 去列表后最后 "N vertebrae"(数字或单词) → 最后独立数字/数词
+    # v3.2: (1) a sentence-final period no longer blocks number extraction (the old (?![\d.]) rejected "The answer is 5.") (2) English number words are supported
+    # decision chain: answer marker → number word → last "N vertebrae" (digit or word) after removing lists → last standalone number / number word
     v = _from_answer_mark(r"(\d{1,2})(?!\d|\.\d)", text)
     if v is not None:
         return int(v)
@@ -290,7 +290,7 @@ def parse_count(text: str):
 
 
 def parse_level(text: str):
-    # answer标记 → 去列表后最后一次出现(结论处)
+    # answer marker → last occurrence after removing lists (the conclusion)
     v = _from_answer_mark(r"\b([CTLS]\s*-?\s*\d{1,2})\b", text)
     if v:
         m = re.match(r"([CTLS])\s*-?\s*(\d{1,2})$", v.strip(), re.I)
@@ -301,7 +301,7 @@ def parse_level(text: str):
 
 
 def parse_months(text: str):
-    # 优先带单位的数字(取最后一次出现, 通常在结论处)
+    # prefer numbers with a unit (last occurrence, usually the conclusion)
     combo = re.findall(r"(\d+(?:\.\d+)?)\s*years?\s*,?\s*(?:and\s*)?(\d{1,2})\s*months?\b", text, re.I)
     if combo:
         return float(combo[-1][0]) * 12 + float(combo[-1][1])
@@ -333,7 +333,7 @@ def parse_answer(rec: dict, text: str):
     return None
 
 
-# ---------------------------------------------------------------- 判分
+# ---------------------------------------------------------------- scoring
 
 def iou(a, b):
     x1, y1 = max(a[0], b[0]), max(a[1], b[1])
@@ -363,7 +363,7 @@ def score_item(rec: dict, parsed) -> dict | None:
                 continue
             ug.add(i)
             up.add(j)
-            matched.append(round(v, 4))  # 全部贪心匹配的 IoU, 汇总时按多阈值统计
+            matched.append(round(v, 4))  # IoU of every greedy match; thresholds are applied in the summary
         tp = sum(1 for v in matched if v >= 0.5)
         fp = len(parsed) - tp
         fn = len(gt_boxes) - tp
@@ -416,11 +416,11 @@ def score_item(rec: dict, parsed) -> dict | None:
     return None
 
 
-# ---------------------------------------------------------------- API 调用
+# ---------------------------------------------------------------- API calls
 
 def make_client() -> OpenAI:
-    if not API_KEY:  # 仅在真正调用 API 时要求密钥, 导入与 --help 不受影响
-        sys.exit("未找到 API Key: 请设置环境变量 DASHSCOPE_API_KEY 或创建 api_key.local.txt")
+    if not API_KEY:  # the key is required only for real API calls; import and --help work without it
+        sys.exit("No API key found: set DASHSCOPE_API_KEY or create api_key.local.txt")
     return OpenAI(api_key=API_KEY, base_url=BASE_URL, timeout=180)
 
 
@@ -451,11 +451,11 @@ def call_model(client: OpenAI, question: str, img_b64: str):
                 "total_tokens": resp.usage.total_tokens,
             }
             return content, usage, round(time.time() - t0, 2), attempt, resp.choices[0].finish_reason
-        except Exception as e:  # noqa: BLE001 网络失败统一重试
+        except Exception as e:  # noqa: BLE001 retry on any network failure
             last = e
             if attempt < MAX_ATTEMPTS:
                 wait = min(2 ** attempt * 2, 30)
-                log.warning("API 失败(%s), 第 %d 次重试, 等待 %ds: %s", type(e).__name__, attempt, wait, str(e)[:150])
+                log.warning("API failure (%s), retry %d, waiting %ds: %s", type(e).__name__, attempt, wait, str(e)[:150])
                 time.sleep(wait)
     raise last
 
@@ -487,14 +487,14 @@ def run_one(client: OpenAI, rec: dict) -> dict:
     return out
 
 
-# ---------------------------------------------------------------- 汇总
+# ---------------------------------------------------------------- summary
 
 def mean(xs):
     return round(sum(xs) / len(xs), 4) if xs else None
 
 
 def quadratic_weighted_kappa(pairs):
-    """Quadratic Weighted Kappa(有序分级, 实验计划 §3.1 要求 T4 必用)。pairs=[(gt,pred)]"""
+    """Quadratic weighted kappa (ordinal grades; the T4 metric). pairs=[(gt,pred)]"""
     n = len(pairs)
     if n == 0:
         return None
@@ -515,7 +515,7 @@ def quadratic_weighted_kappa(pairs):
 
 
 def macro_f1(pairs):
-    """多类 Macro-F1(实验计划 §3.1: T1/T3 用)。pairs=[(gt,pred)], 元素为任意可哈希标签。"""
+    """Multi-class macro-F1 (used for T1/T3). pairs=[(gt,pred)] with any hashable labels."""
     from collections import Counter
     if not pairs:
         return None
@@ -559,7 +559,7 @@ def aggregate(records: list[dict]) -> dict:
                 k = f"{r['score']['gt_label']}-{r['score']['pred_label']}"
                 conf[k] = conf.get(k, 0) + 1
             s["confusion"] = conf
-            # 多数类基线
+            # majority-class baseline
             from collections import Counter
             cnt = Counter(str(r["gt_answer"]) for r in rs)
             s["baseline_majority"] = round(max(cnt.values()) / len(rs), 4) if rs else None
@@ -589,7 +589,7 @@ def aggregate(records: list[dict]) -> dict:
             s["f1_mean"] = mean([r["score"]["f1"] for r in ok])
             s["precision_mean"] = mean([r["score"]["precision"] for r in ok])
             s["recall_mean"] = mean([r["score"]["recall"] for r in ok])
-            # 按码 micro/macro-F1(实验计划 §3.1, T3 码类指标)
+            # per-code micro/macro-F1 (T3 code-level metrics)
             from collections import Counter
             cc = Counter()
             for r in ok:
@@ -635,7 +635,7 @@ def aggregate(records: list[dict]) -> dict:
             s["mae_months"] = mean([r["score"]["abs_err"] for r in ok])
             s["within_6mo"] = mean([r["score"]["within_6"] for r in ok])
             s["within_12mo"] = mean([r["score"]["within_12"] for r in ok])
-            # 均值预测基线: 恒猜样本 GT 均值
+            # mean-predictor baseline: always answer the sample's GT mean
             gts = [float(r["gt_answer"]) for r in rs]
             if gts:
                 mu = sum(gts) / len(gts)
@@ -647,27 +647,27 @@ def aggregate(records: list[dict]) -> dict:
 def write_report(summary: dict, records: list[dict], out: Path):
     t = summary["tasks"]
     lines = [
-        "# Qwen3-VL-Flash × OrthoBench-VG 评测报告",
+        "# Qwen3-VL-Flash × OrthoBench-VG evaluation report",
         "",
-        f"- 模型: `{summary['model']}` (阿里云百炼兼容模式), 思考模式: {summary['run_params'].get('enable_thinking')}",
-        f"- 运行参数: {json.dumps(summary['run_params'], ensure_ascii=False)}",
-        f"- 解析器版本: {summary.get('parser_version')}",
-        f"- 抽样: 每任务固定种子 {summary['seed']} 随机抽取(T5 按计数/层级 3:7 分层), 共 {summary['total']} 条",
-        f"- 生成时间: {datetime.now().isoformat(timespec='seconds')}",
-        f"- token 用量: 输入 {summary.get('total_prompt_tokens', 0):,} / 输出 {summary.get('total_completion_tokens', 0):,}; 截断 {summary.get('n_truncated', 0)} 条",
+        f"- Model: `{summary['model']}` (DashScope compatible mode), thinking: {summary['run_params'].get('enable_thinking')}",
+        f"- Run parameters: {json.dumps(summary['run_params'], ensure_ascii=False)}",
+        f"- Parser version: {summary.get('parser_version')}",
+        f"- Sampling: random per task with fixed seed {summary['seed']} (T5 stratified count:level = 3:7), {summary['total']} items in total",
+        f"- Generated: {datetime.now().isoformat(timespec='seconds')}",
+        f"- Tokens: input {summary.get('total_prompt_tokens', 0):,} / output {summary.get('total_completion_tokens', 0):,}; truncated {summary.get('n_truncated', 0)}",
         "",
-        "## 总览",
+        "## Overview",
         "",
-        "| 任务 | 名称 | n | 得分项 | 值 |",
+        "| Task | Name | n | Metric | Value |",
         "|---|---|---|---|---|",
     ]
     rows = [
-        ("T1", "异常检测", "accuracy"),
-        ("T2", "骨折定位", "micro_f1@0.5"),
-        ("T3", "AO/OTA 分类", "f1_mean / exact_set"),
-        ("T4", "退变分级", "accuracy / MAE"),
-        ("T5", "椎体计数/结构", "acc(计数) / acc(层级)"),
-        ("T6", "骨龄估计", "MAE(月) / ±12月"),
+        ("T1", "Abnormality detection", "accuracy"),
+        ("T2", "Fracture localisation", "micro_f1@0.5"),
+        ("T3", "AO/OTA classification", "f1_mean / exact_set"),
+        ("T4", "Degeneration grading", "accuracy / MAE"),
+        ("T5", "Vertebra counting / level", "acc(count) / acc(level)"),
+        ("T6", "Bone-age estimation", "MAE (months) / ±12 months"),
     ]
     for task, name, label in rows:
         s = t[task]
@@ -689,32 +689,32 @@ def write_report(summary: dict, records: list[dict], out: Path):
         else:
             val = f"{s['mae_months']:.1f} / {s['within_12mo']:.1%}"
         lines.append(f"| {task} | {name} | {s['n_scored']}/{s['n']} | {label} | {val} |")
-    lines += ["", "## 解读注意", "",
-              "- **判分口径**: 逐题按任务类型判分(见 summary); 自由文本回答由解析器抽取结论值(取最后一次出现的结论), 原始回复完整保留在 records 中可复核。",
-              "- **T2 坐标**: 模型按 Qwen 惯例输出 0-1000 归一化坐标, 判分前统一换算到 512×512 像素画布; 明细含 IoU 0.3/0.5/0.7 三档阈值。",
-              "- **T3 码体系**: GRAZPEDWRI-DX 标注使用儿童 AO/OTA 编码(如 22r-D/2.1), 模型在无示例提示下输出成人 AO 码(41-A2/43-A2.1)或 Salter-Harris 分型, 与标注词表不匹配, 故该任务 0 分主要反映**编码体系不匹配**而非纯感知能力; 若需测感知能力可加 few-shot 编码示例后重测。",
-              "- **T4/T1 基线**: 多数类基线见任务明细, OAI-KL 五级近均匀(随机≈20%), VerSe-Genant 0 级占多数(基线≈65%)。",
-              f"- **截断**: {summary.get('n_truncated', 0)} 条回复因超出 max_tokens 上限被截断, 仍按已解析数值计分。",
+    lines += ["", "## Notes on interpretation", "",
+              "- **Scoring**: each item is scored by task type (see summary); for free-text replies the parser extracts the concluding value (its last occurrence), and the full raw reply is kept in records for checking.",
+              "- **T2 coordinates**: the model outputs 0-1000 normalised coordinates (Qwen convention), converted to the 512×512 pixel canvas before scoring; details include IoU thresholds 0.3/0.5/0.7.",
+              "- **T3 coding system**: GRAZPEDWRI-DX uses paediatric AO/OTA codes (e.g. 22r-D/2.1); without examples the model outputs adult AO codes (41-A2/43-A2.1) or Salter-Harris types that are not in the label vocabulary, so a score of 0 here mainly reflects a **coding-system mismatch**, not perception alone; add few-shot code examples to test perception.",
+              "- **T4/T1 baselines**: majority-class baselines are in the task details; OAI-KL grades are near uniform (chance ≈20%), VerSe-Genant is mostly grade 0 (baseline ≈65%).",
+              f"- **Truncation**: {summary.get('n_truncated', 0)} replies hit max_tokens and were truncated; they are scored on the value parsed so far.",
               "",
-              "## 任务明细", ""]
+              "## Task details", ""]
     for task in TASKS:
         s = t[task]
-        lines.append(f"### {task} (n_scored={s['n_scored']}, 解析失败={s['n_parse_fail']}, API失败={s['n_api_error']}, 平均时延={s['latency_s_mean']}s)")
+        lines.append(f"### {task} (n_scored={s['n_scored']}, parse failures={s['n_parse_fail']}, API failures={s['n_api_error']}, mean latency={s['latency_s_mean']}s)")
         lines.append(f"```json\n{json.dumps(s, ensure_ascii=False, indent=2)}\n```")
         lines.append("")
     errs = [r for r in records if r.get("error")]
     if errs:
-        lines.append("## 失败记录")
+        lines.append("## Failed records")
         for r in errs:
             lines.append(f"- {r['id']}: {r['error'][:150]}")
         lines.append("")
     out.write_text("\n".join(lines), encoding="utf-8")
 
 
-# ---------------------------------------------------------------- 主流程
+# ---------------------------------------------------------------- main
 
 def rescore_records(records_path: Path) -> list[dict]:
-    """解析逻辑更新后, 用最新解析器对已有 raw_response 重新打分(不调 API)。"""
+    """After a parser update, re-score the stored raw_response values with the current parser (no API calls)."""
     records = []
     with open(records_path, encoding="utf-8") as f:
         for line in f:
@@ -741,11 +741,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit-per-task", type=int, default=200)
     ap.add_argument("--out-dir", type=Path, default=Path(__file__).parent)
-    ap.add_argument("--records", type=Path, default=None, help="记录文件路径, 默认 records/{model}-{run_name}.jsonl")
-    ap.add_argument("--run-name", default="thinking", help="运行条件名, 决定 records/summary/report 文件后缀")
-    ap.add_argument("--no-thinking", action="store_true", help="本次运行关闭思考模式(覆盖为 base 参数: temp=0, 3072 tokens)")
-    ap.add_argument("--data-root", type=Path, default=None, help="数据集根目录(含 annotations.jsonl), 默认 v1 统一数据集")
-    ap.add_argument("--rescore", action="store_true", help="仅用当前解析器重判已有记录并重新汇总")
+    ap.add_argument("--records", type=Path, default=None, help="records file, default records/{model}-{run_name}.jsonl")
+    ap.add_argument("--run-name", default="thinking", help="run condition name; sets the suffix of the records/summary/report files")
+    ap.add_argument("--no-thinking", action="store_true", help="disable thinking for this run (base settings: temp=0, 3072 tokens)")
+    ap.add_argument("--data-root", type=Path, default=None, help="dataset root (containing annotations.jsonl), default: the v1 unified set")
+    ap.add_argument("--rescore", action="store_true", help="only re-score existing records with the current parser and rebuild the summary")
     args = ap.parse_args()
 
     if args.data_root:
@@ -778,7 +778,7 @@ def main():
     if args.rescore:
         all_records = rescore_records(records_path)
         records = [r for r in all_records if r["id"] in {x["ID"] for x in sample}]
-        log.info("重判完成: 记录 %d 条, 汇总 %d 条", len(all_records), len(records))
+        log.info("re-scoring done: %d records, %d summarised", len(all_records), len(records))
     else:
         done = set()
         if records_path.exists():
@@ -789,7 +789,7 @@ def main():
                     except Exception:
                         pass
         todo = [r for r in sample if r["ID"] not in done]
-        log.info("抽样 %d 条(每任务 %d), 已完成 %d, 待跑 %d, 记录文件: %s",
+        log.info("sampled %d items (%d per task), done %d, to run %d, records: %s",
                  len(sample), args.limit_per_task, len(done), len(todo), records_path)
 
         client = make_client()
@@ -803,14 +803,14 @@ def main():
                 fout.flush()
                 if rec_out.get("error"):
                     n_fail += 1
-                    log.info("[%d/%d] %s ✗ API错误: %s", i, len(todo), rec_out["id"], rec_out["error"][:120])
+                    log.info("[%d/%d] %s ✗ API error: %s", i, len(todo), rec_out["id"], rec_out["error"][:120])
                 else:
                     n_ok += 1
                     sc = rec_out.get("score")
                     log.info("[%d/%d] %s ✓ %.1fs parse=%s score=%s", i, len(todo), rec_out["id"],
                              rec_out.get("latency_s", 0), rec_out["parse_ok"],
                              (json.dumps({k: v for k, v in sc.items() if k not in ("gt_codes", "pred_codes", "matched_ious")}, ensure_ascii=False) if sc else "None"))
-        log.info("请求完成: 成功 %d, 失败 %d, 总耗时 %.1f min", n_ok, n_fail, (time.time() - t_start) / 60)
+        log.info("requests finished: ok %d, failed %d, total %.1f min", n_ok, n_fail, (time.time() - t_start) / 60)
 
         records = []
         with open(records_path, encoding="utf-8") as f:
@@ -824,7 +824,7 @@ def main():
     summary = aggregate(records)
     summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     write_report(summary, records, report_path)
-    log.info("汇总已写入 %s 与 %s", summary_path, report_path)
+    log.info("summary written to %s and %s", summary_path, report_path)
 
 
 if __name__ == "__main__":

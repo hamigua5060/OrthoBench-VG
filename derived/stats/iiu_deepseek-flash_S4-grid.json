@@ -5,7 +5,7 @@
     "T2": {
       "arm": "S4-grid",
       "n_paired": 200,
-      "note": "S4 为重格式化任务（9 选 1 格），无同格式完好臂对照，不计算 IIU/翻转率",
+      "note": "S4 is a reformatted task (1 of 9 cells) without a same-format intact arm; IIU and flip rate are not computed",
       "grid_acc": 0.655,
       "grid_acc_ci": [
         58.7,
